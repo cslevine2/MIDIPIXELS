@@ -1061,6 +1061,26 @@ static void FooterGroupPositions(HDC dc,int width,int& appX,int& versionX,int& a
     versionX=appX+a.cx+gap;
     authorsX=versionX+v.cx+gap;
 }
+static RECT FooterLabelHitRect(HWND hwnd,int width,int height,int which) {
+    HDC dc=GetDC(hwnd);
+    if(!dc){RECT empty={0,0,0,0};return empty;}
+    int appX,versionX,authorsX;
+    FooterGroupPositions(dc,width,appX,versionX,authorsX);
+    LPCTSTR label=which==0?_T("MIDI PIXEL"):(which==1?VERSION:_T("cslevine+IA"));
+    int size=which==0?g_footerAppSize:(which==1?g_footerVersionSize:g_footerAuthorSize);
+    int x=which==0?appX:(which==1?versionX:authorsX);
+    int y=BottomAlignedTextY(dc,label,size,height);
+    ReleaseDC(hwnd,dc);
+    return TextHitRect(hwnd,x,y,label,size);
+}
+static RECT ModeLabelHitRect(HWND hwnd,int height) {
+    LPCTSTR label=g_trackMode?_T("TRACK MODE"):_T("MIDI MODE");
+    HDC dc=GetDC(hwnd);
+    if(!dc){RECT empty={0,0,0,0};return empty;}
+    int y=BottomAlignedTextY(dc,label,g_modeFontSize,height);
+    ReleaseDC(hwnd,dc);
+    return TextHitRect(hwnd,40,y,label,g_modeFontSize);
+}
 
 static void TxtCenteredMono(HDC dc,RECT r,LPCTSTR text,COLORREF color,int size,int weight=FW_NORMAL) {
     SetBkMode(dc,TRANSPARENT);
@@ -2080,19 +2100,19 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int miniTop=MiniScreenTop();
             RECT miniHit={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
             if(x>=miniHit.left&&x<miniHit.right&&y>=miniHit.top&&y<miniHit.bottom){ToggleMiniMode(hwnd);return 0;}
-            RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),12);
-            RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),13,FW_SEMIBOLD);
-            RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),13,FW_SEMIBOLD);
-            RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),12,FW_SEMIBOLD);
-            RECT playHit=TextHitRect(hwnd,client.right-55,controlsY,_T("PLAY"),12,FW_SEMIBOLD);
+            RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),g_buttonsFontSize);
+            RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT playHit=TextHitRect(hwnd,client.right-55,controlsY,_T("PLAY"),g_buttonsFontSize,FW_SEMIBOLD);
             if(PointInRect(playHit,x,y)){StartPlayback();InvalidateDynamic(hwnd);return 0;}
             if(PointInRect(stopHit,x,y)){StopPlayback();InvalidateDynamic(hwnd);return 0;}
             if(PointInRect(settingsHit,x,y)){ShowMidiOutputSettings(hwnd);return 0;}
             if(PointInRect(loadHit,x,y)){LoadDialog(hwnd);return 0;}
             if(PointInRect(infoHit,x,y)){ShowSideContent(hwnd,0);return 0;}
-            RECT appHit=TextHitRect(hwnd,client.right/2-48,client.bottom-17,_T("MIDI PIXEL"),g_footerAppSize,FW_NORMAL);
-            RECT versionHit=TextHitRect(hwnd,client.right/2+50,client.bottom-17,VERSION,g_footerVersionSize,FW_NORMAL);
-            RECT authorsHit=TextHitRect(hwnd,client.right-95,client.bottom-17,_T("cslevine+IA"),g_footerAuthorSize,FW_NORMAL);
+            RECT appHit=FooterLabelHitRect(hwnd,client.right,client.bottom,0);
+            RECT versionHit=FooterLabelHitRect(hwnd,client.right,client.bottom,1);
+            RECT authorsHit=FooterLabelHitRect(hwnd,client.right,client.bottom,2);
             if(PointInRect(appHit,x,y)){ShowSideContent(hwnd,1);return 0;}
             if(PointInRect(versionHit,x,y)){ShowSideContent(hwnd,2);return 0;}
             if(PointInRect(authorsHit,x,y)){ShowSideContent(hwnd,3);return 0;}
@@ -2113,14 +2133,14 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (y >= barY + g_progressHeight) {
             const int controlsY=barY+g_progressHeight+9;
             RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),12);
-            RECT modeHit=TextHitRect(hwnd,40,client.bottom-17,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),9);
-            RECT appHit=TextHitRect(hwnd,client.right/2-48,client.bottom-17,_T("MIDI PIXEL"),g_footerAppSize,FW_NORMAL);
-            RECT versionHit=TextHitRect(hwnd,client.right/2+50,client.bottom-17,VERSION,g_footerVersionSize,FW_NORMAL);
-            RECT authorsHit=TextHitRect(hwnd,client.right-95,client.bottom-17,_T("cslevine+IA"),g_footerAuthorSize,FW_NORMAL);
-            RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),13,FW_SEMIBOLD);
-            RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),13,FW_SEMIBOLD);
-            RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),12,FW_SEMIBOLD);
-            RECT playHit=TextHitRect(hwnd,client.right-55,controlsY,_T("PLAY"),12,FW_SEMIBOLD);
+            RECT modeHit=ModeLabelHitRect(hwnd,client.bottom);
+            RECT appHit=FooterLabelHitRect(hwnd,client.right,client.bottom,0);
+            RECT versionHit=FooterLabelHitRect(hwnd,client.right,client.bottom,1);
+            RECT authorsHit=FooterLabelHitRect(hwnd,client.right,client.bottom,2);
+            RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT playHit=TextHitRect(hwnd,client.right-55,controlsY,_T("PLAY"),g_buttonsFontSize,FW_SEMIBOLD);
             bool handled=false;
             if(PointInRect(playHit,x,y)){StartPlayback();handled=true;}
             else if(PointInRect(stopHit,x,y)){StopPlayback();handled=true;}

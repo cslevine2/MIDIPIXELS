@@ -1165,14 +1165,14 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     FillRectColor(dc, RECT{ 0, barY, width, barY + 2 }, g_uiTransportEdge);
     int controlsY = barY + g_progressHeight + 9;
     Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),12);
-    Txt(dc,40,controlsY+17,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),RGB(190,190,205),9);
+    Txt(dc,40,height-17,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),RGB(190,190,205),9);
     Txt(dc, width / 2 - 24, controlsY, _T("LOAD"), RGB(235, 235, 242), 13, FW_SEMIBOLD);
     Txt(dc, width / 2 + 45, controlsY, _T("INFO"), label, 13, FW_SEMIBOLD);
     Txt(dc, width - 115, controlsY, _T("STOP"), RGB(235, 235, 242), 12, FW_SEMIBOLD);
     Txt(dc, width - 55, controlsY, _T("PLAY"), RGB(235, 235, 242), 12, FW_SEMIBOLD);
     Txt(dc, width / 2 - 48, height - 17, _T("MIDI PIXEL"), g_footerAppColor, g_footerAppSize);
     Txt(dc, width / 2 + 50, height - 17, VERSION, g_footerVersionColor, g_footerVersionSize);
-    Txt(dc, width - 95, height - 16, _T("cslevine+IA"), g_footerAuthorColor, g_footerAuthorSize);
+    Txt(dc, width - 95, height - 17, _T("cslevine+IA"), g_footerAuthorColor, g_footerAuthorSize);
     Txt(dc,width-24,5,_T("X"),RGB(235,235,242),14,FW_BOLD);
 }
 static void ToggleFullscreen(HWND hwnd) {
@@ -1305,7 +1305,7 @@ static void Paint(HWND hwnd) {
         }
         Txt(dc,cr.right/2-48,cr.bottom-17,_T("MIDI PIXEL"),g_footerAppColor,g_footerAppSize);
         Txt(dc,cr.right/2+50,cr.bottom-17,VERSION,g_footerVersionColor,g_footerVersionSize);
-        Txt(dc,cr.right-95,cr.bottom-16,_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
+        Txt(dc,cr.right-95,cr.bottom-17,_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
         EndPaint(hwnd,&ps);return;
     }
     if (EnsureBackBuffer(hwnd)) BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top,
@@ -2060,6 +2060,12 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if(PointInRect(settingsHit,x,y)){ShowMidiOutputSettings(hwnd);return 0;}
             if(PointInRect(loadHit,x,y)){LoadDialog(hwnd);return 0;}
             if(PointInRect(infoHit,x,y)){ShowSideContent(hwnd,0);return 0;}
+            RECT appHit=TextHitRect(hwnd,client.right/2-48,client.bottom-17,_T("MIDI PIXEL"),g_footerAppSize,FW_NORMAL);
+            RECT versionHit=TextHitRect(hwnd,client.right/2+50,client.bottom-17,VERSION,g_footerVersionSize,FW_NORMAL);
+            RECT authorsHit=TextHitRect(hwnd,client.right-95,client.bottom-17,_T("cslevine+IA"),g_footerAuthorSize,FW_NORMAL);
+            if(PointInRect(appHit,x,y)){ShowSideContent(hwnd,1);return 0;}
+            if(PointInRect(versionHit,x,y)){ShowSideContent(hwnd,2);return 0;}
+            if(PointInRect(authorsHit,x,y)){ShowSideContent(hwnd,3);return 0;}
             ReleaseCapture();SendMessage(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,0);return 0;
         }
         int x = LOWORD(lp), y = HIWORD(lp), barY = client.bottom - g_footerHeight;
@@ -2077,7 +2083,10 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if (y >= barY + g_progressHeight) {
             const int controlsY=barY+g_progressHeight+9;
             RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),12);
-            RECT modeHit=TextHitRect(hwnd,40,controlsY+17,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),9);
+            RECT modeHit=TextHitRect(hwnd,40,client.bottom-17,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),9);
+            RECT appHit=TextHitRect(hwnd,client.right/2-48,client.bottom-17,_T("MIDI PIXEL"),g_footerAppSize,FW_NORMAL);
+            RECT versionHit=TextHitRect(hwnd,client.right/2+50,client.bottom-17,VERSION,g_footerVersionSize,FW_NORMAL);
+            RECT authorsHit=TextHitRect(hwnd,client.right-95,client.bottom-17,_T("cslevine+IA"),g_footerAuthorSize,FW_NORMAL);
             RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),13,FW_SEMIBOLD);
             RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),13,FW_SEMIBOLD);
             RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),12,FW_SEMIBOLD);
@@ -2089,9 +2098,9 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             else if(PointInRect(settingsHit,x,y)){ShowMidiOutputSettings(hwnd);handled=true;}
             else if(PointInRect(loadHit,x,y)){LoadDialog(hwnd);handled=true;}
             else if(PointInRect(infoHit,x,y)){ShowSideContent(hwnd,0);handled=true;}
-            else if(y>=client.bottom-31 && x>=client.right/2-55 && x<client.right/2+48){ShowSideContent(hwnd,1);return 0;}
-            else if(y>=client.bottom-31 && x>=client.right/2+48 && x<client.right/2+112){ShowSideContent(hwnd,2);return 0;}
-            else if(y>=client.bottom-31 && x>=client.right-145 && x<client.right-35){ShowSideContent(hwnd,3);return 0;}
+            else if(PointInRect(appHit,x,y)){ShowSideContent(hwnd,1);handled=true;}
+            else if(PointInRect(versionHit,x,y)){ShowSideContent(hwnd,2);handled=true;}
+            else if(PointInRect(authorsHit,x,y)){ShowSideContent(hwnd,3);handled=true;}
             if(!handled){ReleaseCapture();SendMessage(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,0);}
             InvalidateDynamic(hwnd);
         }

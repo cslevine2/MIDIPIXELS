@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v0.504f");
+static const TCHAR VERSION[] = _T("v0.504g");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -283,6 +283,14 @@ static COLORREF ColorForNote(int note,int velocity) {
 
 
 static void LoadInterfaceColors() {
+    // Footer controls typography
+    g_buttonsFontSize=GetIniIntAnySection(_T("g_buttonsFontSize"),12);
+    if(g_buttonsFontSize<6)g_buttonsFontSize=6;
+    if(g_buttonsFontSize>40)g_buttonsFontSize=40;
+    g_modeFontSize=GetIniIntAnySection(_T("g_modeFontSize"),9);
+    if(g_modeFontSize<6)g_modeFontSize=6;
+    if(g_modeFontSize>40)g_modeFontSize=40;
+
     g_infoWindowWidth=GetIniIntAnySection(_T("InfoWindowWidth"),350);
     if(g_infoWindowWidth<160)g_infoWindowWidth=160;if(g_infoWindowWidth>1000)g_infoWindowWidth=1000;
     g_trackTitleFontSize=GetIniIntAnySection(_T("TrackTitleFontSize"),17);

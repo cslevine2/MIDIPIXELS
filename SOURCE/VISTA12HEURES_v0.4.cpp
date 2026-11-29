@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v0.503");
+static const TCHAR VERSION[] = _T("v0.504");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -138,8 +138,11 @@ static COLORREF g_footerAppColor=RGB(30,30,45),g_footerAuthorColor=RGB(30,30,45)
 static bool g_fullscreen=false;
 static bool g_miniMode=false;
 static RECT g_miniRestoreRect={};
-static const int MINI_TRANSPORT_HEIGHT=54;
-static const int MINI_SCREEN_X=168,MINI_SCREEN_W=130,MINI_SCREEN_H=34;
+static int g_footerHeight=77;
+static int g_miniScreenX=168,g_miniScreenY=0;
+static bool g_miniScreenXYConfigured=false;
+static const int MINI_SCREEN_W=130,MINI_SCREEN_H=34;
+static int MiniScreenTop(){int available=g_footerHeight-g_progressHeight;return g_progressHeight+(available-MINI_SCREEN_H)/2;}
 static bool g_startFullscreen=false;
 static COLORREF g_windowButtonsColor=RGB(49,46,72);
 static bool g_windowButtonsHover=false;
@@ -289,6 +292,10 @@ static void LoadInterfaceColors() {
     if(g_instrumentFontSize<6)g_instrumentFontSize=6;if(g_instrumentFontSize>24)g_instrumentFontSize=24;
     g_musicdataFontSize=GetIniIntAnySection(_T("MusicdataFontSize"),10);
     if(g_musicdataFontSize<6)g_musicdataFontSize=6;if(g_musicdataFontSize>24)g_musicdataFontSize=24;
+    g_footerHeight=GetIniIntAnySection(_T("FooterHeight"),77);
+    if(g_footerHeight<65)g_footerHeight=65;if(g_footerHeight>240)g_footerHeight=240;
+    TCHAR miniXY[64]={};int miniX=168,miniY=0;
+    if(GetIniValueAnySection(_T("MiniScreenXY"),miniXY,64,_T("")) && _stscanf_s(miniXY,_T(" %d , %d"),&miniX,&miniY)==2){g_miniScreenX=miniX;g_miniScreenY=miniY;g_miniScreenXYConfigured=true;}
     g_footerAppSize=GetIniIntAnySection(_T("AppNameFontSize"),12);
     g_footerAuthorSize=GetIniIntAnySection(_T("AuthorFontSize"),9);
     g_footerVersionSize=GetIniIntAnySection(_T("VersionFontSize"),10);
@@ -764,7 +771,7 @@ static int ProgressWidth(int clientWidth) {
 }
 static void InvalidateInfoBlock(HWND hwnd) {
     RECT client; GetClientRect(hwnd,&client);
-    int barY=client.bottom-77;
+    int barY=client.bottom-g_footerHeight;
     int infoStep=g_musicdataFontSize+2;
     int infoTop=barY-8-5*infoStep;
     RECT info={20,infoTop,client.right-20,barY-4};
@@ -779,7 +786,7 @@ static void InvalidateDynamic(HWND hwnd) {
     RECT presets={24,32,222,34+DisplayRowCount()*18};
     InvalidateRect(hwnd, &presets, FALSE);
     InvalidateInfoBlock(hwnd);
-    RECT progress = { 0, r.bottom - 77, r.right, r.bottom - 40 };
+    RECT progress = { 0, r.bottom - g_footerHeight, r.right, r.bottom - 40 };
     InvalidateRect(hwnd, &progress, FALSE);
 }
 static int CurrentMarkerIndexAtUsec(unsigned long long usec) {
@@ -810,7 +817,7 @@ static void AdvancePlayback(HWND hwnd) {
     if (displayedSecond != g_lastDisplayedSecond) {
         RECT progressText = g_miniMode
             ? RECT{0,0,client.right,g_progressHeight}
-            : RECT{0,client.bottom-77,client.right,client.bottom-77+g_progressHeight};
+            : RECT{0,client.bottom-g_footerHeight,client.right,client.bottom-g_footerHeight+g_progressHeight};
         InvalidateRect(hwnd, &progressText, FALSE);
         g_lastDisplayedSecond = displayedSecond;
     }
@@ -832,7 +839,7 @@ static void AdvancePlayback(HWND hwnd) {
             }
         } else if (e.type == 5) {
             SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
-            if(e.a==64){bool on=e.b>=65;if(g_sustain[e.channel]&&!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)if(g_sustainHeld[e.channel][n]){g_sustainHeld[e.channel][n]=0;g_noteDisplayUntil[e.channel][n]=0;if(g_miniMode){int mt=g_progressHeight+(MINI_TRANSPORT_HEIGHT-MINI_SCREEN_H)/2;int my=mt+1+(MIDI_CHANNELS-1-e.channel)*2;int mx=MINI_SCREEN_X+1+n;RECT mr={mx,my,mx+1,my+1};InvalidateRect(hwnd,&mr,FALSE);}else if(!g_trackMode){RECT nr=NoteRect(e.channel,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackSustainHeld[tr][n]&&g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;g_trackNoteDisplayUntil[tr][n]=0;g_trackNoteChannel[tr][n]=-1;if(!g_miniMode&&g_trackMode){RECT nr=NoteRect((int)tr,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}}else if(!g_sustain[e.channel]&&on)g_sustain[e.channel]=1;}
+            if(e.a==64){bool on=e.b>=65;if(g_sustain[e.channel]&&!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)if(g_sustainHeld[e.channel][n]){g_sustainHeld[e.channel][n]=0;g_noteDisplayUntil[e.channel][n]=0;if(g_miniMode){int mt=MiniScreenTop();int my=mt+1+(MIDI_CHANNELS-1-e.channel)*2;int mx=g_miniScreenX+1+n;RECT mr={mx,my,mx+1,my+1};InvalidateRect(hwnd,&mr,FALSE);}else if(!g_trackMode){RECT nr=NoteRect(e.channel,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackSustainHeld[tr][n]&&g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;g_trackNoteDisplayUntil[tr][n]=0;g_trackNoteChannel[tr][n]=-1;if(!g_miniMode&&g_trackMode){RECT nr=NoteRect((int)tr,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}}else if(!g_sustain[e.channel]&&on)g_sustain[e.channel]=1;}
             if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11){g_trackExpression[e.track]=e.b;RECT cr={22,DisplayRowY(e.track)-7,82,DisplayRowY(e.track)+9};InvalidateRect(hwnd,&cr,FALSE);}
             if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10){g_trackPan[e.track]=e.b;RECT cr={22,DisplayRowY(e.track)-7,82,DisplayRowY(e.track)+9};InvalidateRect(hwnd,&cr,FALSE);}
         } else if (e.type == 6) {
@@ -853,9 +860,9 @@ static void AdvancePlayback(HWND hwnd) {
             }
             RECT newRect = g_trackMode?NoteRect(e.track,e.a,client.right):NoteRect(e.channel,e.a,client.right);
             if(g_miniMode) {
-                int miniTop=g_progressHeight+(MINI_TRANSPORT_HEIGHT-MINI_SCREEN_H)/2;
+                int miniTop=MiniScreenTop();
                 int miniY=miniTop+1+(MIDI_CHANNELS-1-e.channel)*2;
-                int miniX=MINI_SCREEN_X+1+e.a;
+                int miniX=g_miniScreenX+1+e.a;
                 RECT miniPixel={miniX,miniY,miniX+1,miniY+1};
                 InvalidateRect(hwnd,&miniPixel,FALSE);
             } else {
@@ -867,7 +874,7 @@ static void AdvancePlayback(HWND hwnd) {
     }
     for(int ch=0;ch<MIDI_CHANNELS;++ch)for(int n=0;n<MIDI_NOTES;++n)if(!g_active[ch][n]&&!g_sustainHeld[ch][n]&&g_noteDisplayUntil[ch][n]&&g_noteDisplayUntil[ch][n]<=g_elapsedUsec){
         g_noteDisplayUntil[ch][n]=0;
-        if(g_miniMode){int miniTop=g_progressHeight+(MINI_TRANSPORT_HEIGHT-MINI_SCREEN_H)/2;int miniY=miniTop+1+(MIDI_CHANNELS-1-ch)*2;int miniX=MINI_SCREEN_X+1+n;RECT miniPixel={miniX,miniY,miniX+1,miniY+1};InvalidateRect(hwnd,&miniPixel,FALSE);}
+        if(g_miniMode){int miniTop=MiniScreenTop();int miniY=miniTop+1+(MIDI_CHANNELS-1-ch)*2;int miniX=g_miniScreenX+1+n;RECT miniPixel={miniX,miniY,miniX+1,miniY+1};InvalidateRect(hwnd,&miniPixel,FALSE);}
         else if(!g_trackMode){RECT noteRect=NoteRect(ch,n,client.right);InvalidateRect(hwnd,&noteRect,FALSE);}
     }
     for(size_t tr=0;tr<g_trackNoteDisplayUntil.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(!g_trackActive[tr][n]&&!g_trackPercussionActive[tr][n]&&!g_trackSustainHeld[tr][n]&&g_trackNoteDisplayUntil[tr][n]&&g_trackNoteDisplayUntil[tr][n]<=g_elapsedUsec){
@@ -883,13 +890,13 @@ static void AdvancePlayback(HWND hwnd) {
     if (newProgressWidth > oldProgressWidth) {
         RECT progressStep = g_miniMode
             ? RECT{oldProgressWidth,0,newProgressWidth,g_progressHeight}
-            : RECT{oldProgressWidth,client.bottom-73,newProgressWidth,client.bottom-77+g_progressHeight};
+            : RECT{oldProgressWidth,client.bottom-g_footerHeight+4,newProgressWidth,client.bottom-g_footerHeight+g_progressHeight};
         InvalidateRect(hwnd, &progressStep, FALSE);
     }
     if (wasFinished != g_finished) {
         RECT status = g_miniMode
             ? RECT{client.right-120,0,client.right,g_progressHeight}
-            : RECT{client.right-120,client.bottom-77,client.right,client.bottom-77+g_progressHeight};
+            : RECT{client.right-120,client.bottom-g_footerHeight,client.right,client.bottom-g_footerHeight+g_progressHeight};
         InvalidateRect(hwnd, &status, FALSE);
     }
     (void)dynamicChanged;
@@ -1179,9 +1186,11 @@ static void ToggleMiniMode(HWND hwnd) {
         g_miniMode=true;
         if(g_infoWnd)ShowWindow(g_infoWnd,SW_HIDE);
         if(g_settingsWnd)ShowWindow(g_settingsWnd,SW_HIDE);
-        int miniHeight=g_progressHeight+MINI_TRANSPORT_HEIGHT;
-        int miniTop=g_miniRestoreRect.bottom-miniHeight;
-        SetWindowPos(hwnd,HWND_TOP,g_miniRestoreRect.left,miniTop,
+        int miniHeight=g_footerHeight;
+        int miniLeft=g_miniScreenXYConfigured?g_miniScreenX:g_miniRestoreRect.left;
+        int miniBottom=g_miniScreenXYConfigured?g_miniScreenY:g_miniRestoreRect.bottom;
+        int miniTop=miniBottom-miniHeight;
+        SetWindowPos(hwnd,HWND_TOP,miniLeft,miniTop,
             g_miniRestoreRect.right-g_miniRestoreRect.left,miniHeight,
             SWP_NOOWNERZORDER|SWP_NOACTIVATE);
     } else {
@@ -1264,8 +1273,8 @@ static void Paint(HWND hwnd) {
         Txt(dc,cr.right/2+45,controlsY,_T("INFO"),RGB(190,190,205),13,FW_SEMIBOLD);
         Txt(dc,cr.right-115,controlsY,_T("STOP"),RGB(235,235,242),12,FW_SEMIBOLD);
         Txt(dc,cr.right-55,controlsY,_T("PLAY"),RGB(235,235,242),12,FW_SEMIBOLD);
-        int miniTop=g_progressHeight+(MINI_TRANSPORT_HEIGHT-MINI_SCREEN_H)/2;
-        RECT mini={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
+        int miniTop=MiniScreenTop();
+        RECT mini={g_miniScreenX,miniTop,g_miniScreenX+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
         FillRectColor(dc,mini,g_uiBackground);DrawWindowButtonFrame(dc,mini,g_uiLines);
         for(int ch=0;ch<MIDI_CHANNELS;++ch) {
             int py=mini.top+1+(MIDI_CHANNELS-1-ch)*2;
@@ -1293,7 +1302,7 @@ static void Paint(HWND hwnd) {
     int infoY = headerY + 12;
     if (g_loaded) {
         TCHAR metaText[128];
-        int barY = cr.bottom - 77;
+        int barY = cr.bottom - g_footerHeight;
         int infoStep=g_musicdataFontSize+2;
         int infoTop=barY-8-5*infoStep;
         _stprintf_s(metaText, _T("TRACKS : %8u"), (unsigned int)g_tracks.size());
@@ -1332,7 +1341,7 @@ TCHAR measureValue[64]={};
       if(ch!=9&&g_loaded&&g_programNames[g_program[ch]][0]){RECT nr={106,y-7,timelineX-7,y+9};TxtClipped(dc,nr,g_programNames[g_program[ch]],RGB(205,210,225),g_instrumentFontSize);}
       if(!g_loaded)continue;for(int n=0;n<MIDI_NOTES;++n)if(g_active[ch][n]||g_sustainHeld[ch][n]||g_noteDisplayUntil[ch][n]>g_elapsedUsec){int vel=g_active[ch][n]?g_velocity[ch][n]:g_noteDisplayVelocity[ch][n];RECT nr=NoteRect(ch,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;COLORREF nc=ch==9?ColorForPercussion(vel):ColorForNote(n,vel);if(g_sustainHeld[ch][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}}
     else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowY(tr);RECT vr={24,y-2,24+(24*g_trackExpression[tr])/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}}}
-    int barY = cr.bottom - 77;
+    int barY = cr.bottom - g_footerHeight;
     RECT progressFill = { 0, barY + 2, ProgressWidth(cr.right), barY + g_progressHeight - 2 };
     RECT visibleFill;
     if (IntersectRect(&visibleFill, &progressFill, &ps.rcPaint))
@@ -2019,8 +2028,8 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         if(g_miniMode){
             int x=LOWORD(lp),y=HIWORD(lp),controlsY=g_progressHeight+9;
             if(g_loaded&&y>=0&&y<g_progressHeight){SeekPlayback(hwnd,x);return 0;}
-            int miniTop=g_progressHeight+(MINI_TRANSPORT_HEIGHT-MINI_SCREEN_H)/2;
-            RECT miniHit={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
+            int miniTop=MiniScreenTop();
+            RECT miniHit={g_miniScreenX,miniTop,g_miniScreenX+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
             if(x>=miniHit.left&&x<miniHit.right&&y>=miniHit.top&&y<miniHit.bottom){ToggleMiniMode(hwnd);return 0;}
             if(y>=g_progressHeight){
                 if(x>=client.right-85&&x<client.right-30){StartPlayback();InvalidateDynamic(hwnd);return 0;}
@@ -2031,7 +2040,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             }
             ReleaseCapture();SendMessage(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,0);return 0;
         }
-        int x = LOWORD(lp), y = HIWORD(lp), barY = client.bottom - 77;
+        int x = LOWORD(lp), y = HIWORD(lp), barY = client.bottom - g_footerHeight;
         if (g_loaded && y >= barY && y < barY + g_progressHeight) {
             SeekPlayback(hwnd, x);
             return 0;

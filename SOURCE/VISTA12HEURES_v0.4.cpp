@@ -139,7 +139,8 @@ static bool g_fullscreen=false;
 static bool g_miniMode=false;
 static RECT g_miniRestoreRect={};
 static int g_footerHeight=77;
-static int g_miniScreenX=168,g_miniScreenY=0;
+static int g_miniWindowX=0,g_miniWindowY=0;
+static const int MINI_SCREEN_X=168;
 static bool g_miniScreenXYConfigured=false;
 static const int MINI_SCREEN_W=130,MINI_SCREEN_H=34;
 static int MiniScreenTop(){int available=g_footerHeight-g_progressHeight;return g_progressHeight+(available-MINI_SCREEN_H)/2;}
@@ -295,7 +296,7 @@ static void LoadInterfaceColors() {
     g_footerHeight=GetIniIntAnySection(_T("FooterHeight"),77);
     if(g_footerHeight<65)g_footerHeight=65;if(g_footerHeight>240)g_footerHeight=240;
     TCHAR miniXY[64]={};int miniX=168,miniY=0;
-    if(GetIniValueAnySection(_T("MiniScreenXY"),miniXY,64,_T("")) && _stscanf_s(miniXY,_T(" %d , %d"),&miniX,&miniY)==2){g_miniScreenX=miniX;g_miniScreenY=miniY;g_miniScreenXYConfigured=true;}
+    if(GetIniValueAnySection(_T("MiniScreenXY"),miniXY,64,_T("")) && _stscanf_s(miniXY,_T(" %d , %d"),&miniX,&miniY)==2){g_miniWindowX=miniX;g_miniWindowY=miniY;g_miniScreenXYConfigured=true;}
     g_footerAppSize=GetIniIntAnySection(_T("AppNameFontSize"),12);
     g_footerAuthorSize=GetIniIntAnySection(_T("AuthorFontSize"),9);
     g_footerVersionSize=GetIniIntAnySection(_T("VersionFontSize"),10);
@@ -839,7 +840,7 @@ static void AdvancePlayback(HWND hwnd) {
             }
         } else if (e.type == 5) {
             SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
-            if(e.a==64){bool on=e.b>=65;if(g_sustain[e.channel]&&!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)if(g_sustainHeld[e.channel][n]){g_sustainHeld[e.channel][n]=0;g_noteDisplayUntil[e.channel][n]=0;if(g_miniMode){int mt=MiniScreenTop();int my=mt+1+(MIDI_CHANNELS-1-e.channel)*2;int mx=g_miniScreenX+1+n;RECT mr={mx,my,mx+1,my+1};InvalidateRect(hwnd,&mr,FALSE);}else if(!g_trackMode){RECT nr=NoteRect(e.channel,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackSustainHeld[tr][n]&&g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;g_trackNoteDisplayUntil[tr][n]=0;g_trackNoteChannel[tr][n]=-1;if(!g_miniMode&&g_trackMode){RECT nr=NoteRect((int)tr,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}}else if(!g_sustain[e.channel]&&on)g_sustain[e.channel]=1;}
+            if(e.a==64){bool on=e.b>=65;if(g_sustain[e.channel]&&!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)if(g_sustainHeld[e.channel][n]){g_sustainHeld[e.channel][n]=0;g_noteDisplayUntil[e.channel][n]=0;if(g_miniMode){int mt=MiniScreenTop();int my=mt+1+(MIDI_CHANNELS-1-e.channel)*2;int mx=MINI_SCREEN_X+1+n;RECT mr={mx,my,mx+1,my+1};InvalidateRect(hwnd,&mr,FALSE);}else if(!g_trackMode){RECT nr=NoteRect(e.channel,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackSustainHeld[tr][n]&&g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;g_trackNoteDisplayUntil[tr][n]=0;g_trackNoteChannel[tr][n]=-1;if(!g_miniMode&&g_trackMode){RECT nr=NoteRect((int)tr,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}}else if(!g_sustain[e.channel]&&on)g_sustain[e.channel]=1;}
             if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11){g_trackExpression[e.track]=e.b;RECT cr={22,DisplayRowY(e.track)-7,82,DisplayRowY(e.track)+9};InvalidateRect(hwnd,&cr,FALSE);}
             if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10){g_trackPan[e.track]=e.b;RECT cr={22,DisplayRowY(e.track)-7,82,DisplayRowY(e.track)+9};InvalidateRect(hwnd,&cr,FALSE);}
         } else if (e.type == 6) {
@@ -862,7 +863,7 @@ static void AdvancePlayback(HWND hwnd) {
             if(g_miniMode) {
                 int miniTop=MiniScreenTop();
                 int miniY=miniTop+1+(MIDI_CHANNELS-1-e.channel)*2;
-                int miniX=g_miniScreenX+1+e.a;
+                int miniX=MINI_SCREEN_X+1+e.a;
                 RECT miniPixel={miniX,miniY,miniX+1,miniY+1};
                 InvalidateRect(hwnd,&miniPixel,FALSE);
             } else {
@@ -874,7 +875,7 @@ static void AdvancePlayback(HWND hwnd) {
     }
     for(int ch=0;ch<MIDI_CHANNELS;++ch)for(int n=0;n<MIDI_NOTES;++n)if(!g_active[ch][n]&&!g_sustainHeld[ch][n]&&g_noteDisplayUntil[ch][n]&&g_noteDisplayUntil[ch][n]<=g_elapsedUsec){
         g_noteDisplayUntil[ch][n]=0;
-        if(g_miniMode){int miniTop=MiniScreenTop();int miniY=miniTop+1+(MIDI_CHANNELS-1-ch)*2;int miniX=g_miniScreenX+1+n;RECT miniPixel={miniX,miniY,miniX+1,miniY+1};InvalidateRect(hwnd,&miniPixel,FALSE);}
+        if(g_miniMode){int miniTop=MiniScreenTop();int miniY=miniTop+1+(MIDI_CHANNELS-1-ch)*2;int miniX=MINI_SCREEN_X+1+n;RECT miniPixel={miniX,miniY,miniX+1,miniY+1};InvalidateRect(hwnd,&miniPixel,FALSE);}
         else if(!g_trackMode){RECT noteRect=NoteRect(ch,n,client.right);InvalidateRect(hwnd,&noteRect,FALSE);}
     }
     for(size_t tr=0;tr<g_trackNoteDisplayUntil.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(!g_trackActive[tr][n]&&!g_trackPercussionActive[tr][n]&&!g_trackSustainHeld[tr][n]&&g_trackNoteDisplayUntil[tr][n]&&g_trackNoteDisplayUntil[tr][n]<=g_elapsedUsec){
@@ -1187,8 +1188,8 @@ static void ToggleMiniMode(HWND hwnd) {
         if(g_infoWnd)ShowWindow(g_infoWnd,SW_HIDE);
         if(g_settingsWnd)ShowWindow(g_settingsWnd,SW_HIDE);
         int miniHeight=g_footerHeight;
-        int miniLeft=g_miniScreenXYConfigured?g_miniScreenX:g_miniRestoreRect.left;
-        int miniBottom=g_miniScreenXYConfigured?g_miniScreenY:g_miniRestoreRect.bottom;
+        int miniLeft=g_miniScreenXYConfigured?g_miniWindowX:g_miniRestoreRect.left;
+        int miniBottom=g_miniScreenXYConfigured?g_miniWindowY:g_miniRestoreRect.bottom;
         int miniTop=miniBottom-miniHeight;
         SetWindowPos(hwnd,HWND_TOP,miniLeft,miniTop,
             g_miniRestoreRect.right-g_miniRestoreRect.left,miniHeight,
@@ -1274,7 +1275,7 @@ static void Paint(HWND hwnd) {
         Txt(dc,cr.right-115,controlsY,_T("STOP"),RGB(235,235,242),12,FW_SEMIBOLD);
         Txt(dc,cr.right-55,controlsY,_T("PLAY"),RGB(235,235,242),12,FW_SEMIBOLD);
         int miniTop=MiniScreenTop();
-        RECT mini={g_miniScreenX,miniTop,g_miniScreenX+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
+        RECT mini={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
         FillRectColor(dc,mini,g_uiBackground);DrawWindowButtonFrame(dc,mini,g_uiLines);
         for(int ch=0;ch<MIDI_CHANNELS;++ch) {
             int py=mini.top+1+(MIDI_CHANNELS-1-ch)*2;
@@ -2029,7 +2030,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int x=LOWORD(lp),y=HIWORD(lp),controlsY=g_progressHeight+9;
             if(g_loaded&&y>=0&&y<g_progressHeight){SeekPlayback(hwnd,x);return 0;}
             int miniTop=MiniScreenTop();
-            RECT miniHit={g_miniScreenX,miniTop,g_miniScreenX+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
+            RECT miniHit={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
             if(x>=miniHit.left&&x<miniHit.right&&y>=miniHit.top&&y<miniHit.bottom){ToggleMiniMode(hwnd);return 0;}
             if(y>=g_progressHeight){
                 if(x>=client.right-85&&x<client.right-30){StartPlayback();InvalidateDynamic(hwnd);return 0;}

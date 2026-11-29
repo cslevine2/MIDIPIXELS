@@ -1445,6 +1445,8 @@ static void LoadSettingsPageItems(int page) {
         AddSettingItem(_T("Progress"),_T("ProgressBackground"),_T("Progress background"),true);
         AddSettingItem(_T("Progress"),_T("ProgressHeight"),_T("Progress bar height"));
     } else if(page==5) {
+        AddSettingItem(_T("Footer"),_T("FooterHeight"),_T("Footer height (pixels)"));
+        AddSettingItem(_T("Footer"),_T("MiniScreenXY"),_T("Mini window anchor (X,Y)"));
         AddSettingItem(_T("Footer"),_T("TransportZoneBackground"),_T("Transport zone background"),true);
         AddSettingItem(_T("Footer"),_T("AppNameFontSize"),_T("Application name size"));
         AddSettingItem(_T("Footer"),_T("AppNameColor"),_T("Application name color"),true);

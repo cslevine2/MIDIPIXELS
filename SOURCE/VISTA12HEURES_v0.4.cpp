@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v0.504");
+static const TCHAR VERSION[] = _T("v0.504f");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -130,6 +130,8 @@ static bool g_numpadZeroPaused=false;
 static UINT g_keyMiniMode='M',g_keySettings='P',g_keyDisplayMode=VK_TAB;
 static int g_seekSeconds=5;
 static int g_footerAppSize=12,g_footerAuthorSize=9,g_footerVersionSize=10;
+static int g_modeFontSize=9;
+static int g_buttonsFontSize=12;
 static int g_trackTitleFontSize=17;
 static int g_textesFontSize=10;
 static int g_instrumentFontSize=9;
@@ -1035,6 +1037,30 @@ static RECT TextHitRect(HWND hwnd,int x,int y,LPCTSTR text,int size,int weight=F
 static bool PointInRect(RECT r,int x,int y) {
     return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
 }
+static SIZE MeasureLabel(HDC dc,LPCTSTR text,int size,int weight=FW_NORMAL) {
+    SIZE z={};
+    HFONT f=CreateFont(size,0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
+        OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,
+        DEFAULT_PITCH|FF_DONTCARE,_T("Segoe UI"));
+    HFONT old=(HFONT)SelectObject(dc,f);
+    GetTextExtentPoint32(dc,text,lstrlen(text),&z);
+    SelectObject(dc,old);DeleteObject(f);
+    return z;
+}
+static int BottomAlignedTextY(HDC dc,LPCTSTR text,int size,int height,int margin=6,int weight=FW_NORMAL) {
+    SIZE z=MeasureLabel(dc,text,size,weight);
+    return height-margin-z.cy;
+}
+static void FooterGroupPositions(HDC dc,int width,int& appX,int& versionX,int& authorsX) {
+    SIZE a=MeasureLabel(dc,_T("MIDI PIXEL"),g_footerAppSize);
+    SIZE v=MeasureLabel(dc,VERSION,g_footerVersionSize);
+    SIZE u=MeasureLabel(dc,_T("cslevine+IA"),g_footerAuthorSize);
+    const int gap=20;
+    int total=a.cx+gap+v.cx+gap+u.cx;
+    appX=(width-total)/2;
+    versionX=appX+a.cx+gap;
+    authorsX=versionX+v.cx+gap;
+}
 
 static void TxtCenteredMono(HDC dc,RECT r,LPCTSTR text,COLORREF color,int size,int weight=FW_NORMAL) {
     SetBkMode(dc,TRANSPARENT);
@@ -1164,15 +1190,17 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     FillRectColor(dc, RECT{ 0, barY + g_progressHeight, width, height }, g_uiTransportBottom);
     FillRectColor(dc, RECT{ 0, barY, width, barY + 2 }, g_uiTransportEdge);
     int controlsY = barY + g_progressHeight + 9;
-    Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),12);
-    Txt(dc,40,height-17,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),RGB(190,190,205),9);
-    Txt(dc, width / 2 - 24, controlsY, _T("LOAD"), RGB(235, 235, 242), 13, FW_SEMIBOLD);
-    Txt(dc, width / 2 + 45, controlsY, _T("INFO"), label, 13, FW_SEMIBOLD);
-    Txt(dc, width - 115, controlsY, _T("STOP"), RGB(235, 235, 242), 12, FW_SEMIBOLD);
-    Txt(dc, width - 55, controlsY, _T("PLAY"), RGB(235, 235, 242), 12, FW_SEMIBOLD);
-    Txt(dc, width / 2 - 48, height - 17, _T("MIDI PIXEL"), g_footerAppColor, g_footerAppSize);
-    Txt(dc, width / 2 + 50, height - 17, VERSION, g_footerVersionColor, g_footerVersionSize);
-    Txt(dc, width - 95, height - 17, _T("cslevine+IA"), g_footerAuthorColor, g_footerAuthorSize);
+    Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),g_buttonsFontSize);
+    Txt(dc,40,BottomAlignedTextY(dc,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),g_modeFontSize,height),g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),RGB(190,190,205),g_modeFontSize);
+    Txt(dc, width / 2 - 24, controlsY, _T("LOAD"), RGB(235, 235, 242), g_buttonsFontSize, FW_SEMIBOLD);
+    Txt(dc, width / 2 + 45, controlsY, _T("INFO"), label, g_buttonsFontSize, FW_SEMIBOLD);
+    Txt(dc, width - 115, controlsY, _T("STOP"), RGB(235, 235, 242), g_buttonsFontSize, FW_SEMIBOLD);
+    Txt(dc, width - 55, controlsY, _T("PLAY"), RGB(235, 235, 242), g_buttonsFontSize, FW_SEMIBOLD);
+    int appX,versionX,authorsX;
+    FooterGroupPositions(dc,width,appX,versionX,authorsX);
+    Txt(dc,appX,BottomAlignedTextY(dc,_T("MIDI PIXEL"),g_footerAppSize,height),_T("MIDI PIXEL"),g_footerAppColor,g_footerAppSize);
+    Txt(dc,versionX,BottomAlignedTextY(dc,VERSION,g_footerVersionSize,height),VERSION,g_footerVersionColor,g_footerVersionSize);
+    Txt(dc,authorsX,BottomAlignedTextY(dc,_T("cslevine+IA"),g_footerAuthorSize,height),_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
     Txt(dc,width-24,5,_T("X"),RGB(235,235,242),14,FW_BOLD);
 }
 static void ToggleFullscreen(HWND hwnd) {
@@ -1286,11 +1314,11 @@ static void Paint(HWND hwnd) {
         HFONT mf=CreateFont(fs,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,_T("Segoe UI"));
         HFONT om=(HFONT)SelectObject(dc,mf);SIZE z={};GetTextExtentPoint32(dc,timeText,lstrlen(timeText),&z);SelectObject(dc,om);DeleteObject(mf);
         int ty=(g_progressHeight-fs)/2;Txt(dc,cr.right-z.cx-14,ty,timeText,RGB(235,235,242),fs);Txt(dc,20,ty,g_fileName,RGB(235,235,242),fs);
-        Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),12);
-        Txt(dc,cr.right/2-24,controlsY,_T("LOAD"),RGB(235,235,242),13,FW_SEMIBOLD);
-        Txt(dc,cr.right/2+45,controlsY,_T("INFO"),RGB(190,190,205),13,FW_SEMIBOLD);
-        Txt(dc,cr.right-115,controlsY,_T("STOP"),RGB(235,235,242),12,FW_SEMIBOLD);
-        Txt(dc,cr.right-55,controlsY,_T("PLAY"),RGB(235,235,242),12,FW_SEMIBOLD);
+        Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),g_buttonsFontSize);
+        Txt(dc,cr.right/2-24,controlsY,_T("LOAD"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
+        Txt(dc,cr.right/2+45,controlsY,_T("INFO"),RGB(190,190,205),g_buttonsFontSize,FW_SEMIBOLD);
+        Txt(dc,cr.right-115,controlsY,_T("STOP"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
+        Txt(dc,cr.right-55,controlsY,_T("PLAY"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
         int miniTop=MiniScreenTop();
         RECT mini={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
         FillRectColor(dc,mini,g_uiBackground);DrawWindowButtonFrame(dc,mini,g_uiLines);
@@ -1303,9 +1331,11 @@ static void Paint(HWND hwnd) {
                 FillRectColor(dc,pixel,color);
             }
         }
-        Txt(dc,cr.right/2-48,cr.bottom-17,_T("MIDI PIXEL"),g_footerAppColor,g_footerAppSize);
-        Txt(dc,cr.right/2+50,cr.bottom-17,VERSION,g_footerVersionColor,g_footerVersionSize);
-        Txt(dc,cr.right-95,cr.bottom-17,_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
+        int appX,versionX,authorsX;
+        FooterGroupPositions(dc,cr.right,appX,versionX,authorsX);
+        Txt(dc,appX,BottomAlignedTextY(dc,_T("MIDI PIXEL"),g_footerAppSize,cr.bottom),_T("MIDI PIXEL"),g_footerAppColor,g_footerAppSize);
+        Txt(dc,versionX,BottomAlignedTextY(dc,VERSION,g_footerVersionSize,cr.bottom),VERSION,g_footerVersionColor,g_footerVersionSize);
+        Txt(dc,authorsX,BottomAlignedTextY(dc,_T("cslevine+IA"),g_footerAuthorSize,cr.bottom),_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
         EndPaint(hwnd,&ps);return;
     }
     if (EnsureBackBuffer(hwnd)) BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top,

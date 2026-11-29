@@ -2050,7 +2050,6 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int miniTop=MiniScreenTop();
             RECT miniHit={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
             if(x>=miniHit.left&&x<miniHit.right&&y>=miniHit.top&&y<miniHit.bottom){ToggleMiniMode(hwnd);return 0;}
-            int controlsY=g_progressHeight+9;
             RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),12);
             RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),13,FW_SEMIBOLD);
             RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),13,FW_SEMIBOLD);

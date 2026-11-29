@@ -1183,11 +1183,15 @@ static void ToggleMiniMode(HWND hwnd) {
         g_miniMode=true;
         if(g_infoWnd)ShowWindow(g_infoWnd,SW_HIDE);
         if(g_settingsWnd)ShowWindow(g_settingsWnd,SW_HIDE);
-        int miniHeight=g_footerHeight;
+        // g_footerHeight is a CLIENT height. WS_THICKFRAME adds a non-client
+        // border, so convert the desired client size to the required outer height.
+        int miniWidth=g_miniRestoreRect.right-g_miniRestoreRect.left;
+        RECT miniRect={0,0,miniWidth,g_footerHeight};
+        AdjustWindowRectEx(&miniRect,WS_POPUP|WS_THICKFRAME,FALSE,0);
+        int miniHeight=miniRect.bottom-miniRect.top;
         int miniTop=g_miniRestoreRect.bottom-miniHeight;
         SetWindowPos(hwnd,HWND_TOP,g_miniRestoreRect.left,miniTop,
-            g_miniRestoreRect.right-g_miniRestoreRect.left,miniHeight,
-            SWP_NOOWNERZORDER|SWP_NOACTIVATE);
+            miniWidth,miniHeight,SWP_NOOWNERZORDER|SWP_NOACTIVATE);
     } else {
         g_miniMode=false;
         SetWindowPos(hwnd,HWND_TOP,g_miniRestoreRect.left,g_miniRestoreRect.top,

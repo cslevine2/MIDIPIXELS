@@ -1017,6 +1017,25 @@ static void Txt(HDC dc, int x, int y, LPCTSTR s, COLORREF color, int size = 13, 
     HFONT old = (HFONT)SelectObject(dc, f); TextOut(dc, x, y, s, lstrlen(s)); SelectObject(dc, old); DeleteObject(f);
 }
 
+// Hit rectangle follows the actual rendered label, with a small independent margin.
+static RECT TextHitRect(HWND hwnd,int x,int y,LPCTSTR text,int size,int weight=FW_NORMAL,int padX=6,int padY=4) {
+    RECT r={x,y,x+1,y+1};
+    HDC dc=GetDC(hwnd);
+    if(!dc)return r;
+    HFONT f=CreateFont(size,0,0,0,weight,FALSE,FALSE,FALSE,DEFAULT_CHARSET,
+        OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,
+        DEFAULT_PITCH|FF_DONTCARE,_T("Segoe UI"));
+    HFONT old=(HFONT)SelectObject(dc,f);
+    SIZE z={};
+    GetTextExtentPoint32(dc,text,lstrlen(text),&z);
+    SelectObject(dc,old);DeleteObject(f);ReleaseDC(hwnd,dc);
+    r.left=x-padX;r.top=y-padY;r.right=x+z.cx+padX;r.bottom=y+z.cy+padY;
+    return r;
+}
+static bool PointInRect(RECT r,int x,int y) {
+    return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
+}
+
 static void TxtCenteredMono(HDC dc,RECT r,LPCTSTR text,COLORREF color,int size,int weight=FW_NORMAL) {
     SetBkMode(dc,TRANSPARENT);
     SetTextColor(dc,color);
@@ -2031,13 +2050,17 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             int miniTop=MiniScreenTop();
             RECT miniHit={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
             if(x>=miniHit.left&&x<miniHit.right&&y>=miniHit.top&&y<miniHit.bottom){ToggleMiniMode(hwnd);return 0;}
-            if(y>=g_progressHeight){
-                if(x>=client.right-85&&x<client.right-30){StartPlayback();InvalidateDynamic(hwnd);return 0;}
-                if(x>=client.right-150&&x<client.right-90){StopPlayback();InvalidateDynamic(hwnd);return 0;}
-                if(x>=25&&x<125){ShowMidiOutputSettings(hwnd);return 0;}
-                if(x>=client.right/2-45&&x<client.right/2+35){LoadDialog(hwnd);return 0;}
-                if(x>=client.right/2+35&&x<client.right/2+125){ShowSideContent(hwnd,0);return 0;}
-            }
+            int controlsY=g_progressHeight+9;
+            RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),12);
+            RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),13,FW_SEMIBOLD);
+            RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),13,FW_SEMIBOLD);
+            RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),12,FW_SEMIBOLD);
+            RECT playHit=TextHitRect(hwnd,client.right-55,controlsY,_T("PLAY"),12,FW_SEMIBOLD);
+            if(PointInRect(playHit,x,y)){StartPlayback();InvalidateDynamic(hwnd);return 0;}
+            if(PointInRect(stopHit,x,y)){StopPlayback();InvalidateDynamic(hwnd);return 0;}
+            if(PointInRect(settingsHit,x,y)){ShowMidiOutputSettings(hwnd);return 0;}
+            if(PointInRect(loadHit,x,y)){LoadDialog(hwnd);return 0;}
+            if(PointInRect(infoHit,x,y)){ShowSideContent(hwnd,0);return 0;}
             ReleaseCapture();SendMessage(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,0);return 0;
         }
         int x = LOWORD(lp), y = HIWORD(lp), barY = client.bottom - g_footerHeight;
@@ -2053,20 +2076,24 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             if(x>=minX&&x<minX+buttonW){ShowWindow(hwnd,SW_MINIMIZE);return 0;}
         }
         if (y >= barY + g_progressHeight) {
+            const int controlsY=barY+g_progressHeight+9;
+            RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),12);
+            RECT modeHit=TextHitRect(hwnd,40,controlsY+17,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),9);
+            RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),13,FW_SEMIBOLD);
+            RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),13,FW_SEMIBOLD);
+            RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),12,FW_SEMIBOLD);
+            RECT playHit=TextHitRect(hwnd,client.right-55,controlsY,_T("PLAY"),12,FW_SEMIBOLD);
             bool handled=false;
-            if(y>=client.bottom-31 && x>=client.right/2-55 && x<client.right/2+48){ShowSideContent(hwnd,1);return 0;}
-            if(y>=client.bottom-31 && x>=client.right/2+48 && x<client.right/2+112){ShowSideContent(hwnd,2);return 0;}
-            if(y>=client.bottom-31 && x>=client.right-145 && x<client.right-35){ShowSideContent(hwnd,3);return 0;}
-            if (x >= client.right-85 && x < client.right-30) { StartPlayback(); handled=true; }
-            else if (x >= client.right-150 && x < client.right-90) { StopPlayback(); handled=true; }
-            else if(x>=25&&x<125&&y>=barY+g_progressHeight+22&&y<barY+g_progressHeight+43){g_trackMode=!g_trackMode;SaveInstrumentDisplaySettings();DestroyBackBuffer();InvalidateRect(hwnd,NULL,FALSE);InvalidateDynamic(hwnd);handled=true;}
-            else if (x >= 25 && x < 125) { ShowMidiOutputSettings(hwnd); handled=true; }
-            else if (x >= client.right/2-45 && x < client.right/2+35) { LoadDialog(hwnd); handled=true; }
-            else if (x >= client.right/2+35 && x < client.right/2+125) {ShowSideContent(hwnd,0);handled=true;}
-            if(!handled) {
-                ReleaseCapture();
-                SendMessage(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,0);
-            }
+            if(PointInRect(playHit,x,y)){StartPlayback();handled=true;}
+            else if(PointInRect(stopHit,x,y)){StopPlayback();handled=true;}
+            else if(PointInRect(modeHit,x,y)){g_trackMode=!g_trackMode;SaveInstrumentDisplaySettings();DestroyBackBuffer();InvalidateRect(hwnd,NULL,FALSE);InvalidateDynamic(hwnd);handled=true;}
+            else if(PointInRect(settingsHit,x,y)){ShowMidiOutputSettings(hwnd);handled=true;}
+            else if(PointInRect(loadHit,x,y)){LoadDialog(hwnd);handled=true;}
+            else if(PointInRect(infoHit,x,y)){ShowSideContent(hwnd,0);handled=true;}
+            else if(y>=client.bottom-31 && x>=client.right/2-55 && x<client.right/2+48){ShowSideContent(hwnd,1);return 0;}
+            else if(y>=client.bottom-31 && x>=client.right/2+48 && x<client.right/2+112){ShowSideContent(hwnd,2);return 0;}
+            else if(y>=client.bottom-31 && x>=client.right-145 && x<client.right-35){ShowSideContent(hwnd,3);return 0;}
+            if(!handled){ReleaseCapture();SendMessage(hwnd,WM_NCLBUTTONDOWN,HTCAPTION,0);}
             InvalidateDynamic(hwnd);
         }
         return 0;

@@ -139,9 +139,7 @@ static bool g_fullscreen=false;
 static bool g_miniMode=false;
 static RECT g_miniRestoreRect={};
 static int g_footerHeight=77;
-static int g_miniWindowX=0,g_miniWindowY=0;
 static const int MINI_SCREEN_X=168;
-static bool g_miniScreenXYConfigured=false;
 static const int MINI_SCREEN_W=130,MINI_SCREEN_H=34;
 static int MiniScreenTop(){int available=g_footerHeight-g_progressHeight;return g_progressHeight+(available-MINI_SCREEN_H)/2;}
 static bool g_startFullscreen=false;
@@ -295,8 +293,6 @@ static void LoadInterfaceColors() {
     if(g_musicdataFontSize<6)g_musicdataFontSize=6;if(g_musicdataFontSize>24)g_musicdataFontSize=24;
     g_footerHeight=GetIniIntAnySection(_T("FooterHeight"),77);
     if(g_footerHeight<65)g_footerHeight=65;if(g_footerHeight>240)g_footerHeight=240;
-    TCHAR miniXY[64]={};int miniX=168,miniY=0;
-    if(GetIniValueAnySection(_T("MiniScreenXY"),miniXY,64,_T("")) && _stscanf_s(miniXY,_T(" %d , %d"),&miniX,&miniY)==2){g_miniWindowX=miniX;g_miniWindowY=miniY;g_miniScreenXYConfigured=true;}
     g_footerAppSize=GetIniIntAnySection(_T("AppNameFontSize"),12);
     g_footerAuthorSize=GetIniIntAnySection(_T("AuthorFontSize"),9);
     g_footerVersionSize=GetIniIntAnySection(_T("VersionFontSize"),10);
@@ -1075,7 +1071,7 @@ static void SaveWindow(HWND hwnd) {
 }
 static void DrawMetadataBlock(HDC dc,int width,int height) {
     if(!g_loaded)return;
-    const int barY=height-77;
+    const int barY=height-g_footerHeight;
     const int timelineX=225;
 // Metadata: Sequence name (0x03), first Text Event (0x01), current Marker (0x06), Copyright (0x02).
 const int titleLineHeight=g_trackTitleFontSize+5;
@@ -1141,7 +1137,7 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     if(g_trackMode&&g_loaded&&rows>0){int firstY=DisplayRowY(0),lastY=DisplayRowY(rows-1);HPEN panPen=CreatePen(PS_SOLID,1,g_verticalPanCenterLine);HPEN oldPan=(HPEN)SelectObject(dc,panPen);MoveToEx(dc,66,firstY-7,NULL);LineTo(dc,66,lastY+8);SelectObject(dc,oldPan);DeleteObject(panPen);}
     int headerY=rowTop+rows*rowH+4;if(!g_trackMode){Txt(dc,channelX,headerY,_T("CH"),label,9,FW_SEMIBOLD);Txt(dc,presetX,headerY,_T("PROGRAM"),label,9,FW_SEMIBOLD);}int infoY=headerY+12;
     TCHAR info[128];
-    int barY = height - 77;
+    int barY = height - g_footerHeight;
     if (g_loaded) {
         // Track count and PPQ are drawn dynamically in Paint, not cached.
     }
@@ -1188,10 +1184,8 @@ static void ToggleMiniMode(HWND hwnd) {
         if(g_infoWnd)ShowWindow(g_infoWnd,SW_HIDE);
         if(g_settingsWnd)ShowWindow(g_settingsWnd,SW_HIDE);
         int miniHeight=g_footerHeight;
-        int miniLeft=g_miniScreenXYConfigured?g_miniWindowX:g_miniRestoreRect.left;
-        int miniBottom=g_miniScreenXYConfigured?g_miniWindowY:g_miniRestoreRect.bottom;
-        int miniTop=miniBottom-miniHeight;
-        SetWindowPos(hwnd,HWND_TOP,miniLeft,miniTop,
+        int miniTop=g_miniRestoreRect.bottom-miniHeight;
+        SetWindowPos(hwnd,HWND_TOP,g_miniRestoreRect.left,miniTop,
             g_miniRestoreRect.right-g_miniRestoreRect.left,miniHeight,
             SWP_NOOWNERZORDER|SWP_NOACTIVATE);
     } else {
@@ -1446,7 +1440,6 @@ static void LoadSettingsPageItems(int page) {
         AddSettingItem(_T("Progress"),_T("ProgressHeight"),_T("Progress bar height"));
     } else if(page==5) {
         AddSettingItem(_T("Footer"),_T("FooterHeight"),_T("Footer height (pixels)"));
-        AddSettingItem(_T("Footer"),_T("MiniScreenXY"),_T("Mini window anchor (X,Y)"));
         AddSettingItem(_T("Footer"),_T("TransportZoneBackground"),_T("Transport zone background"),true);
         AddSettingItem(_T("Footer"),_T("AppNameFontSize"),_T("Application name size"));
         AddSettingItem(_T("Footer"),_T("AppNameColor"),_T("Application name color"),true);

@@ -39,6 +39,9 @@ MIDI PIXEL est à la fois un lecteur MIDI, un outil d'observation et une nouvell
 	P           options ( settings )
 	M           interface en mode mini
 	!           Midi Panic
+	
+	1 2 3 4 5   rappels de 5 presets
+	            d'apparences d'interface
 
          plus
         ******

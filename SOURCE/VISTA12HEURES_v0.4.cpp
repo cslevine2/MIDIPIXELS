@@ -1665,7 +1665,7 @@ static void RefreshUserPresetCombo() {
     }
 }
 
-static void ApplyUserPresetFile(const TCHAR* fileName) {
+static void ApplyUserPresetFile(HWND owner,const TCHAR* fileName) {
     if(!fileName||!*fileName)return;
     TCHAR dir[MAX_PATH]={},path[MAX_PATH]={};BuildUserPresetsDirectory(dir,MAX_PATH);
     _tcscpy_s(path,MAX_PATH,dir);_tcscat_s(path,MAX_PATH,fileName);
@@ -1683,9 +1683,9 @@ static void ApplyUserPresetFile(const TCHAR* fileName) {
     WriteSettingsValues(g_settingsDraft);
     LoadColorPalette();LoadInterfaceColors();LoadInstrumentDisplaySettings();
     DestroyBackBuffer();
-    if(g_mainWnd)InvalidateRect(g_mainWnd,NULL,FALSE);
+    if(owner)InvalidateRect(owner,NULL,FALSE);
 }
-static bool LoadUserPresetShortcut(int index) {
+static bool LoadUserPresetShortcut(HWND owner,int index) {
     if(index<0||index>=5)return false;
     TCHAR dir[MAX_PATH]={},pattern[MAX_PATH]={};BuildUserPresetsDirectory(dir,MAX_PATH);
     _tcscpy_s(pattern,MAX_PATH,dir);_tcscat_s(pattern,MAX_PATH,_T("*.ini"));
@@ -1693,7 +1693,7 @@ static bool LoadUserPresetShortcut(int index) {
     int found=0;bool loaded=false;
     do {
         if(!(fd.dwFileAttributes&FILE_ATTRIBUTE_DIRECTORY)) {
-            if(found==index){ApplyUserPresetFile(fd.cFileName);loaded=true;break;}
+            if(found==index){ApplyUserPresetFile(owner,fd.cFileName);loaded=true;break;}
             ++found;
         }
     } while(FindNextFile(h,&fd));
@@ -2371,7 +2371,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         return 0;
     }
     case WM_KEYDOWN:
-        if(wp>='1'&&wp<='5' && !(GetKeyState(VK_SHIFT)&0x8000) && LoadUserPresetShortcut((int)wp-'1')) { InvalidateDynamic(hwnd); return 0; }
+        if(wp>='1'&&wp<='5' && !(GetKeyState(VK_SHIFT)&0x8000) && LoadUserPresetShortcut(hwnd,(int)wp-'1')) { InvalidateDynamic(hwnd); return 0; }
         if(wp==VK_RETURN && (lp & (1LL<<24))) { StartPlayback(); InvalidateDynamic(hwnd); return 0; }
         if(wp==VK_NUMPAD0) {
             if(g_playing) { g_playing=false; g_lastMs=0; AllNotesOff(); g_numpadZeroPaused=true; }

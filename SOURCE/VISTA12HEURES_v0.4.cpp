@@ -1074,24 +1074,35 @@ static int BottomAlignedTextY(HDC dc,LPCTSTR text,int size,int height,int margin
     SIZE z=MeasureLabel(dc,text,size,weight);
     return height-margin-z.cy;
 }
-static void TransportGroupPositions(HDC dc,int width,int size,int& loadX,int& pauseX,int& playX) {
+static void LoadInfoPositions(HDC dc,int width,int size,int& loadX,int& infoX) {
     SIZE load=MeasureLabel(dc,_T("LOAD"),size,FW_SEMIBOLD);
-    SIZE pause=MeasureLabel(dc,_T("PAUSE"),size,FW_SEMIBOLD);
-    SIZE play=MeasureLabel(dc,_T("PLAY"),size,FW_SEMIBOLD);
-    const int gap=22;
-    const int total=load.cx+gap+pause.cx+gap+play.cx;
+    SIZE info=MeasureLabel(dc,_T("INFO"),size,FW_SEMIBOLD);
+    const int gap=28;
+    const int total=load.cx+gap+info.cx;
     loadX=(width-total)/2;
-    pauseX=loadX+load.cx+gap;
-    playX=pauseX+pause.cx+gap;
+    infoX=loadX+load.cx+gap;
 }
-static void TransportGroupPositionsForWindow(HWND hwnd,int width,int size,int& loadX,int& pauseX,int& playX) {
+static void LoadInfoPositionsForWindow(HWND hwnd,int width,int size,int& loadX,int& infoX) {
     HDC dc=GetDC(hwnd);
-    if(!dc){loadX=width/2-100;pauseX=width/2-20;playX=width/2+55;return;}
-    TransportGroupPositions(dc,width,size,loadX,pauseX,playX);
+    if(!dc){loadX=width/2-70;infoX=width/2+25;return;}
+    LoadInfoPositions(dc,width,size,loadX,infoX);
     ReleaseDC(hwnd,dc);
 }
-static int InfoButtonX(int width){return width-190;}
-static int StopButtonX(int width){return width-115;}
+static void RightTransportPositions(HDC dc,int width,int size,int& stopX,int& pauseX,int& playX) {
+    SIZE stop=MeasureLabel(dc,_T("STOP"),size,FW_SEMIBOLD);
+    SIZE pause=MeasureLabel(dc,_T("PAUSE"),size,FW_SEMIBOLD);
+    SIZE play=MeasureLabel(dc,_T("PLAY"),size,FW_SEMIBOLD);
+    const int gap=18;
+    playX=width-55;
+    pauseX=playX-gap-pause.cx;
+    stopX=pauseX-gap-stop.cx;
+}
+static void RightTransportPositionsForWindow(HWND hwnd,int width,int size,int& stopX,int& pauseX,int& playX) {
+    HDC dc=GetDC(hwnd);
+    if(!dc){stopX=width-205;pauseX=width-125;playX=width-55;return;}
+    RightTransportPositions(dc,width,size,stopX,pauseX,playX);
+    ReleaseDC(hwnd,dc);
+}
 static void DrawAppSignature(HDC dc,int x,int height) {
     if(g_logoImage) {
         Gdiplus::Graphics graphics(dc);
@@ -1271,14 +1282,15 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     FillRectColor(dc, RECT{ 0, barY + g_progressHeight, width, height }, g_uiTransportBottom);
     FillRectColor(dc, RECT{ 0, barY, width, barY + 2 }, g_uiTransportEdge);
     int controlsY = barY + g_progressHeight + 9;
-    int loadX=0,pauseX=0,playX=0; TransportGroupPositions(dc,width,g_buttonsFontSize,loadX,pauseX,playX);
+    int loadX=0,infoX=0; LoadInfoPositions(dc,width,g_buttonsFontSize,loadX,infoX);
+    int stopX=0,pauseX=0,playX=0; RightTransportPositions(dc,width,g_buttonsFontSize,stopX,pauseX,playX);
     Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),g_buttonsFontSize);
     Txt(dc,40,BottomAlignedTextY(dc,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),g_modeFontSize,height),g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),RGB(190,190,205),g_modeFontSize);
     Txt(dc,loadX,controlsY,_T("LOAD"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
+    Txt(dc,infoX,controlsY,_T("INFO"),label,g_buttonsFontSize,FW_SEMIBOLD);
+    Txt(dc,stopX,controlsY,_T("STOP"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
     Txt(dc,pauseX,controlsY,_T("PAUSE"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
     Txt(dc,playX,controlsY,_T("PLAY"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
-    Txt(dc,InfoButtonX(width),controlsY,_T("INFO"),label,g_buttonsFontSize,FW_SEMIBOLD);
-    Txt(dc,StopButtonX(width),controlsY,_T("STOP"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
     int appX,versionX,authorsX;
     FooterGroupPositions(dc,width,appX,versionX,authorsX);
     DrawAppSignature(dc,appX,height);
@@ -1399,12 +1411,13 @@ static void Paint(HWND hwnd) {
         HFONT om=(HFONT)SelectObject(dc,mf);SIZE z={};GetTextExtentPoint32(dc,timeText,lstrlen(timeText),&z);SelectObject(dc,om);DeleteObject(mf);
         int ty=(g_progressHeight-fs)/2;Txt(dc,cr.right-z.cx-14,ty,timeText,RGB(235,235,242),fs);Txt(dc,20,ty,g_fileName,RGB(235,235,242),fs);
         Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),g_buttonsFontSize);
-        int loadX=0,pauseX=0,playX=0; TransportGroupPositions(dc,cr.right,g_buttonsFontSize,loadX,pauseX,playX);
+        int loadX=0,infoX=0; LoadInfoPositions(dc,cr.right,g_buttonsFontSize,loadX,infoX);
+        int stopX=0,pauseX=0,playX=0; RightTransportPositions(dc,cr.right,g_buttonsFontSize,stopX,pauseX,playX);
         Txt(dc,loadX,controlsY,_T("LOAD"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
+        Txt(dc,infoX,controlsY,_T("INFO"),RGB(190,190,205),g_buttonsFontSize,FW_SEMIBOLD);
+        Txt(dc,stopX,controlsY,_T("STOP"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
         Txt(dc,pauseX,controlsY,_T("PAUSE"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
         Txt(dc,playX,controlsY,_T("PLAY"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
-        Txt(dc,InfoButtonX(cr.right),controlsY,_T("INFO"),RGB(190,190,205),g_buttonsFontSize,FW_SEMIBOLD);
-        Txt(dc,StopButtonX(cr.right),controlsY,_T("STOP"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
         int miniTop=MiniScreenTop();
         RECT mini={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
         FillRectColor(dc,mini,g_uiBackground);DrawWindowButtonFrame(dc,mini,g_uiLines);
@@ -2138,14 +2151,14 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             POINT pt;GetCursorPos(&pt);ScreenToClient(hwnd,&pt);
             RECT client;GetClientRect(hwnd,&client);
             const int controlsY=g_miniMode?g_progressHeight+9:client.bottom-g_footerHeight+g_progressHeight+9;
-            int loadX=0,pauseX=0,playX=0;
-            TransportGroupPositionsForWindow(hwnd,client.right,g_buttonsFontSize,loadX,pauseX,playX);
+            int loadX=0,infoX=0; LoadInfoPositionsForWindow(hwnd,client.right,g_buttonsFontSize,loadX,infoX);
+            int stopX=0,pauseX=0,playX=0; RightTransportPositionsForWindow(hwnd,client.right,g_buttonsFontSize,stopX,pauseX,playX);
             RECT hit=TextHitRect(hwnd,loadX,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
             bool hand=PointInRect(hit,pt.x,pt.y);
+            hit=TextHitRect(hwnd,infoX,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);hand=hand||PointInRect(hit,pt.x,pt.y);
+            hit=TextHitRect(hwnd,stopX,controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);hand=hand||PointInRect(hit,pt.x,pt.y);
             hit=TextHitRect(hwnd,pauseX,controlsY,_T("PAUSE"),g_buttonsFontSize,FW_SEMIBOLD);hand=hand||PointInRect(hit,pt.x,pt.y);
             hit=TextHitRect(hwnd,playX,controlsY,_T("PLAY"),g_buttonsFontSize,FW_SEMIBOLD);hand=hand||PointInRect(hit,pt.x,pt.y);
-            hit=TextHitRect(hwnd,InfoButtonX(client.right),controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);hand=hand||PointInRect(hit,pt.x,pt.y);
-            hit=TextHitRect(hwnd,StopButtonX(client.right),controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);hand=hand||PointInRect(hit,pt.x,pt.y);
             hit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),g_buttonsFontSize);hand=hand||PointInRect(hit,pt.x,pt.y);
             if(!g_miniMode){hit=ModeLabelHitRect(hwnd,client.bottom);hand=hand||PointInRect(hit,pt.x,pt.y);}
             if(hand){SetCursor(LoadCursor(NULL,IDC_HAND));return TRUE;}
@@ -2187,12 +2200,13 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             RECT miniHit={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
             if(x>=miniHit.left&&x<miniHit.right&&y>=miniHit.top&&y<miniHit.bottom){ToggleMiniMode(hwnd);return 0;}
             RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),g_buttonsFontSize);
-            int loadX=0,pauseX=0,playX=0; TransportGroupPositionsForWindow(hwnd,client.right,g_buttonsFontSize,loadX,pauseX,playX);
+            int loadX=0,infoX=0; LoadInfoPositionsForWindow(hwnd,client.right,g_buttonsFontSize,loadX,infoX);
+            int stopX=0,pauseX=0,playX=0; RightTransportPositionsForWindow(hwnd,client.right,g_buttonsFontSize,stopX,pauseX,playX);
             RECT loadHit=TextHitRect(hwnd,loadX,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT infoHit=TextHitRect(hwnd,infoX,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT stopHit=TextHitRect(hwnd,stopX,controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);
             RECT pauseHit=TextHitRect(hwnd,pauseX,controlsY,_T("PAUSE"),g_buttonsFontSize,FW_SEMIBOLD);
             RECT playHit=TextHitRect(hwnd,playX,controlsY,_T("PLAY"),g_buttonsFontSize,FW_SEMIBOLD);
-            RECT infoHit=TextHitRect(hwnd,InfoButtonX(client.right),controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
-            RECT stopHit=TextHitRect(hwnd,StopButtonX(client.right),controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);
             if(PointInRect(playHit,x,y)){StartPlayback();InvalidateDynamic(hwnd);return 0;}
             if(PointInRect(pauseHit,x,y)){PausePlayback();InvalidateDynamic(hwnd);return 0;}
             if(PointInRect(stopHit,x,y)){StopPlayback();InvalidateDynamic(hwnd);return 0;}
@@ -2226,12 +2240,13 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             RECT appHit=FooterLabelHitRect(hwnd,client.right,client.bottom,0);
             RECT versionHit=FooterLabelHitRect(hwnd,client.right,client.bottom,1);
             RECT authorsHit=FooterLabelHitRect(hwnd,client.right,client.bottom,2);
-            int loadX=0,pauseX=0,playX=0; TransportGroupPositionsForWindow(hwnd,client.right,g_buttonsFontSize,loadX,pauseX,playX);
+            int loadX=0,infoX=0; LoadInfoPositionsForWindow(hwnd,client.right,g_buttonsFontSize,loadX,infoX);
+            int stopX=0,pauseX=0,playX=0; RightTransportPositionsForWindow(hwnd,client.right,g_buttonsFontSize,stopX,pauseX,playX);
             RECT loadHit=TextHitRect(hwnd,loadX,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT infoHit=TextHitRect(hwnd,infoX,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT stopHit=TextHitRect(hwnd,stopX,controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);
             RECT pauseHit=TextHitRect(hwnd,pauseX,controlsY,_T("PAUSE"),g_buttonsFontSize,FW_SEMIBOLD);
             RECT playHit=TextHitRect(hwnd,playX,controlsY,_T("PLAY"),g_buttonsFontSize,FW_SEMIBOLD);
-            RECT infoHit=TextHitRect(hwnd,InfoButtonX(client.right),controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
-            RECT stopHit=TextHitRect(hwnd,StopButtonX(client.right),controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);
             bool handled=false;
             if(PointInRect(playHit,x,y)){StartPlayback();handled=true;}
             else if(PointInRect(pauseHit,x,y)){PausePlayback();handled=true;}

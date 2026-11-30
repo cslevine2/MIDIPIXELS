@@ -1,4 +1,4 @@
-# MIDIPIXELS v0.6
+# MIDIPIXELS v0.601
 name: Build MIDI PIXEL (Windows)
 
 on:
@@ -24,7 +24,7 @@ jobs:
           if (-not $vs) { throw "Visual Studio installation not found." }
           $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvarsall.bat"
           if (-not (Test-Path $vcvars)) { throw "MSVC environment script not found: $vcvars" }
-          $exe = "VISTA12HEURES_v0.6.EXE"
+          $exe = "VISTA12HEURES_v0.601.EXE"
           $resource = "MIDI_PIXEL.res"
           $command = "`"$vcvars`" x86 && rc /nologo /fo $resource RESOURCES\MIDIPIXEL_v0.4.rc && cl /nologo /O2 /MT /W4 /DWIN32_LEAN_AND_MEAN SOURCE\VISTA12HEURES_v0.4.cpp $resource /link /SUBSYSTEM:WINDOWS /OUT:$exe user32.lib gdi32.lib comdlg32.lib winmm.lib shell32.lib gdiplus.lib comctl32.lib ole32.lib"
           cmd.exe /d /c $command
@@ -34,12 +34,14 @@ jobs:
       - name: Assemble versioned package
         shell: powershell
         run: |
-          $package = "PACKAGE_v0.6"
+          $package = "PACKAGE_v0.60101"
           New-Item -ItemType Directory -Force -Path $package | Out-Null
-          Copy-Item "VISTA12HEURES_v0.6.EXE" "$package\"
+          Copy-Item "VISTA12HEURES_v0.601.EXE" "$package\"
           Copy-Item "SETTINGS_v0.4.INI" "$package\SETTINGS.INI"
           if (Test-Path "MIDIOUT.INI") { Copy-Item "MIDIOUT.INI" "$package\" }
           New-Item -ItemType Directory -Force -Path "$package\datas programme" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$package\datas utilisateur" | Out-Null
+          if (Test-Path "datas utilisateur") { Copy-Item "datas utilisateur\*" "$package\datas utilisateur\" -Recurse -Force }
           New-Item -ItemType Directory -Force -Path "$package\infos\programme_source" | Out-Null
           Copy-Item "GM-XG.XML" "$package\datas programme\"
           if (Test-Path "ASSETS/logo.png.base64") { $logoBytes = [Convert]::FromBase64String((Get-Content "ASSETS/logo.png.base64" -Raw).Trim()); [IO.File]::WriteAllBytes("$package\datas programme\logo.png", $logoBytes) }
@@ -54,7 +56,7 @@ jobs:
       - name: Upload versioned package
         uses: actions/upload-artifact@v4
         with:
-          name: MIDIPIXELS_v0.6
-          path: PACKAGE_v0.6\
+          name: MIDIPIXELS_v0.601
+          path: PACKAGE_v0.60101\
           if-no-files-found: error
           retention-days: 30

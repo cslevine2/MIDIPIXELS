@@ -35,7 +35,7 @@ jobs:
         run: |
           $package = "PACKAGE_v0.504h"
           New-Item -ItemType Directory -Force -Path $package | Out-Null
-          Copy-Item "VISTA12HEURES_v0.504.EXE" "$package\"
+          Copy-Item "VISTA12HEURES_v0.504h.EXE" "$package\"
           Copy-Item "SETTINGS_v0.4.INI" "$package\SETTINGS.INI"
           if (Test-Path "MIDIOUT.INI") { Copy-Item "MIDIOUT.INI" "$package\" }
           New-Item -ItemType Directory -Force -Path "$package\datas programme" | Out-Null
@@ -54,6 +54,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MIDIPIXELS_v0.504h
-          path: PACKAGE_v0.504\
+          path: PACKAGE_v0.504h\
           if-no-files-found: error
           retention-days: 30

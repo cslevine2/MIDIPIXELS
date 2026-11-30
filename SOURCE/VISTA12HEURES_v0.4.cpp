@@ -221,7 +221,9 @@ static void LoadLogoImage() {
     TCHAR* slash=_tcsrchr(path,_T('\\'));
     if(slash)*(slash+1)=0;
     _tcscat_s(path,MAX_PATH,_T("datas programme\\logo.png"));
-    Gdiplus::Image* image=new Gdiplus::Image(path);
+    WCHAR widePath[MAX_PATH]={};
+    MultiByteToWideChar(CP_ACP,0,path,-1,widePath,MAX_PATH);
+    Gdiplus::Image* image=new Gdiplus::Image(widePath);
     if(image->GetLastStatus()==Gdiplus::Ok)g_logoImage=image;
     else delete image;
 }

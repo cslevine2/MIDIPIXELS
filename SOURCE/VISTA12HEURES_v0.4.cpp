@@ -1630,7 +1630,7 @@ static void SetDraftSettingValue(const TCHAR* section,const TCHAR* key,const TCH
 }
 static void BeginSettingsTransaction() {
     g_settingsOriginal.clear();g_settingsDraft.clear();
-    for(int page=1;page<=6;++page) {
+    for(int page=1;page<=5;++page) {
         LoadSettingsPageItems(page);
         for(size_t i=0;i<g_settingItems.size();++i) {
             TCHAR value[128]={};GetIniValueAnySection(g_settingItems[i].key,value,128,_T(""));
@@ -1691,8 +1691,10 @@ static void SaveUserPreset(HWND hwnd) {
     if(GetFileAttributes(path)!=INVALID_FILE_ATTRIBUTES) {
         if(MessageBox(hwnd,_T("This preset already exists. Replace it?"),_T("User preset"),MB_YESNO|MB_ICONQUESTION)!=IDYES)return;
     }
-    for(size_t i=0;i<g_settingsDraft.size();++i)
+    for(size_t i=0;i<g_settingsDraft.size();++i) {
+        if(_tcsicmp(g_settingsDraft[i].section.c_str(),_T("Keyboard"))==0)continue;
         WritePrivateProfileString(g_settingsDraft[i].section.c_str(),g_settingsDraft[i].key.c_str(),g_settingsDraft[i].value.c_str(),path);
+    }
     RefreshUserPresetCombo();
     int count=(int)SendMessage(g_presetCombo,CB_GETCOUNT,0,0);
     for(int i=0;i<count;++i){TCHAR item[MAX_PATH]={};SendMessage(g_presetCombo,CB_GETLBTEXT,i,(LPARAM)item);if(_tcsicmp(item,name)==0){SendMessage(g_presetCombo,CB_SETCURSEL,i,0);break;}}
@@ -1717,6 +1719,7 @@ static void BuildSettingsPage(HWND hwnd,int page) {
     ShowWindow(GetDlgItem(hwnd,102),page==0?SW_SHOW:SW_HIDE);
     ShowWindow(GetDlgItem(hwnd,105),page==0?SW_SHOW:SW_HIDE);
     ShowWindow(GetDlgItem(hwnd,112),page==0?SW_SHOW:SW_HIDE);
+    ShowWindow(GetDlgItem(hwnd,113),page==0?SW_SHOW:SW_HIDE);
     ShowWindow(g_presetCombo,page==0?SW_SHOW:SW_HIDE);
     ShowWindow(g_presetNameEdit,page==0?SW_SHOW:SW_HIDE);
     ShowWindow(GetDlgItem(hwnd,111),page==0?SW_SHOW:SW_HIDE);
@@ -1793,6 +1796,7 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM l
         g_outputCombo=CreateWindowEx(WS_EX_CLIENTEDGE,_T("COMBOBOX"),_T(""),WS_CHILD|WS_VSCROLL|CBS_DROPDOWNLIST,305,55,221,160,hwnd,(HMENU)102,NULL,NULL);
         HWND midiLabel=CreateWindowEx(0,_T("STATIC"),_T("Output device"),WS_CHILD,305,32,200,20,hwnd,(HMENU)105,NULL,NULL);
         HWND presetLabel=CreateWindowEx(0,_T("STATIC"),_T("User interface presets"),WS_CHILD,145,112,220,20,hwnd,(HMENU)112,NULL,NULL);
+        HWND presetSaveLabel=CreateWindowEx(0,_T("STATIC"),_T("Save current interface as"),WS_CHILD,145,178,155,20,hwnd,(HMENU)113,NULL,NULL);
         g_presetCombo=CreateWindowEx(WS_EX_CLIENTEDGE,_T("COMBOBOX"),_T(""),WS_CHILD|WS_VSCROLL|CBS_DROPDOWNLIST,305,135,221,150,hwnd,(HMENU)108,NULL,NULL);
         g_presetNameEdit=CreateWindowEx(WS_EX_CLIENTEDGE,_T("EDIT"),_T(""),WS_CHILD|ES_AUTOHSCROLL,305,175,135,23,hwnd,(HMENU)109,NULL,NULL);
         HWND savePreset=CreateWindowEx(0,_T("BUTTON"),_T("SAVE"),WS_CHILD|BS_PUSHBUTTON,448,175,78,23,hwnd,(HMENU)111,NULL,NULL);
@@ -1800,7 +1804,7 @@ static LRESULT CALLBACK SettingsWindowProc(HWND hwnd,UINT msg,WPARAM wp,LPARAM l
         HWND ok=CreateWindowEx(0,_T("BUTTON"),_T("OK"),WS_CHILD|WS_VISIBLE|BS_DEFPUSHBUTTON,300,393,68,27,hwnd,(HMENU)103,NULL,NULL);
         HWND cancel=CreateWindowEx(0,_T("BUTTON"),_T("Cancel"),WS_CHILD|WS_VISIBLE|BS_PUSHBUTTON,375,393,68,27,hwnd,(HMENU)104,NULL,NULL);
         HWND apply=CreateWindowEx(0,_T("BUTTON"),_T("Apply"),WS_CHILD|WS_VISIBLE|BS_PUSHBUTTON,450,393,68,27,hwnd,(HMENU)107,NULL,NULL);
-        if(g_settingsFont){SendMessage(midiLabel,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(presetLabel,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(g_mapperCheck,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(g_outputCombo,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(g_presetCombo,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(g_presetNameEdit,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(savePreset,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(ok,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(cancel,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(apply,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);}
+        if(g_settingsFont){SendMessage(midiLabel,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(presetLabel,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(presetSaveLabel,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(g_mapperCheck,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(g_outputCombo,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(g_presetCombo,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(g_presetNameEdit,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(savePreset,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(ok,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(cancel,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);SendMessage(apply,WM_SETFONT,(WPARAM)g_settingsFont,TRUE);}
         SendMessage(g_mapperCheck,BM_SETCHECK,g_useMidiMapper?BST_CHECKED:BST_UNCHECKED,0);RefreshOutputCombo();RefreshUserPresetCombo();
         BuildSettingsPage(hwnd,0);
         return 0;

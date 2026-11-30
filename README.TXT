@@ -1,3 +1,108 @@
+# MIDI PIXELS
+### A MIDI player that makes music visible.
+
+**What if you could watch a MIDI composition unfold, note by note?**
+
+MIDI PIXELS is a lightweight Windows MIDI player built around a simple idea: **make MIDI activity visible in real time.**
+
+Instead of displaying notes on a traditional piano roll, MIDI PIXELS represents musical activity as small coloured markers distributed along horizontal lines. Each line corresponds either to a MIDI file track or to one of the 16 MIDI channels.
+
+The result is a graphical view of a musical performance as it happens — another way to explore, understand and enjoy MIDI files.
+
+## Two complementary display modes
+
+### TRACK MODE
+One horizontal line per MIDI file track. This view makes it possible to follow the structure of an arrangement and see how its different musical parts unfold.
+
+### MIDI MODE
+One horizontal line for each of the 16 MIDI channels, with channel numbers and instrument program names. This view focuses on the actual MIDI channel activity.
+
+## More than just note markers
+
+MIDI PIXELS also provides a visual representation of several MIDI controls:
+
+- **Note pitch:** horizontal marker position represents MIDI note height, across a range of up to ten octaves.
+- **Velocity:** marker appearance reflects the played notes.
+- **Sustain:** sustained notes remain visible with reduced intensity.
+- **Pitch Bend:** small extensions around note markers indicate pitch-bend movement.
+- **Expression (CC11):** displayed at the left of each track in TRACK MODE.
+- **Pan (CC10):** stereo position is represented by a small slider.
+
+The twelve pitch classes can be assigned individual configurable colours.
+
+Basic musical information remains visible during playback: track count, PPQ resolution, tempo, time signature, current measure, elapsed time and total duration.
+
+## Designed to stay simple
+
+The interface brings together file loading, information, settings and the essential transport controls: STOP, PAUSE and PLAY.
+
+MIDI PIXELS is developed as a portable Windows application, with its configuration and supporting data kept alongside the executable.
+
+## Screenshots
+
+The project documentation and screenshots are included in the downloadable package.
+
+## Download
+
+See the **Releases** section for the latest available Windows package.
+
+## Project
+
+MIDI PIXELS is an independent project by **Claude-Samuel LEVINE**.
+
+The project combines a long-standing interest in music, MIDI, computer interfaces and visual experimentation.
+
+Version: **0.604**  
+Initial project repository created in November 2026.
+
+---
+
+# MIDI PIXELS — en français
+
+### Un lecteur MIDI qui rend la musique visible.
+
+Et si l'on pouvait regarder une œuvre MIDI prendre forme, note après note ?
+
+MIDI PIXELS est un lecteur MIDI pour Windows conçu autour d'une idée simple : **représenter visuellement l'activité musicale pendant la lecture.**
+
+Les notes deviennent de petits marqueurs colorés, disposés sur des lignes horizontales. Chaque ligne représente soit une piste du fichier MIDI, soit l'un des 16 canaux MIDI.
+
+Le logiciel propose deux modes complémentaires :
+
+- **TRACK MODE :** une ligne par piste du fichier MIDI.
+- **MIDI MODE :** une ligne par canal MIDI, avec son numéro et son programme instrumental.
+
+La visualisation ne se limite pas aux notes : elle reflète également plusieurs contrôleurs MIDI, dont Sustain, Pitch Bend, Expression (CC11) et Pan (CC10). Les douze classes de notes disposent de couleurs configurables.
+
+Les informations essentielles du morceau restent visibles pendant la lecture : nombre de pistes, résolution PPQ, tempo, métrique, mesure en cours et durée.
+
+MIDI PIXELS est un projet indépendant de **Claude-Samuel LEVINE**, développé sous Windows dans une forme portable.
+
+**Version actuelle : 0.604**  
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+-----------------------------------------------------------------------------------------------------------------------
+
 MIDI PIXEL
 
 CURRENT BETA BUILD

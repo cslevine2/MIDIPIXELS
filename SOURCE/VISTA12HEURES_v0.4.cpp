@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v0.504h");
+static const TCHAR VERSION[] = _T("v0.505");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1096,16 +1096,25 @@ static void DrawAppSignature(HDC dc,int x,int height) {
         Txt(dc,x,BottomAlignedTextY(dc,label,g_footerAppSize,height),label,g_footerAppColor,g_footerAppSize);
     }
 }
+// Two-level footer signature: version and authors above, logo centered below.
 static void FooterGroupPositions(HDC dc,int width,int& appX,int& versionX,int& authorsX) {
     SIZE a=MeasureLabel(dc,_T("MIDI PIXEL"),g_footerAppSize);
     if(g_logoImage){a.cx=172;a.cy=19;}
     SIZE v=MeasureLabel(dc,VERSION,g_footerVersionSize);
     SIZE u=MeasureLabel(dc,_T("cslevine+IA"),g_footerAuthorSize);
-    const int gap=20;
-    int total=a.cx+gap+v.cx+gap+u.cx;
-    appX=(width-total)/2;
-    versionX=appX+a.cx+gap;
+    const int gap=24;
+    int metaWidth=v.cx+gap+u.cx;
+    appX=(width-a.cx)/2;
+    versionX=(width-metaWidth)/2;
     authorsX=versionX+v.cx+gap;
+}
+static int FooterMetaY(HDC dc,int height) {
+    SIZE v=MeasureLabel(dc,VERSION,g_footerVersionSize);
+    SIZE u=MeasureLabel(dc,_T("cslevine+IA"),g_footerAuthorSize);
+    int metaHeight=(v.cy>u.cy)?v.cy:u.cy;
+    const int logoTop=height-6-19;
+    const int gap=6;
+    return logoTop-gap-metaHeight;
 }
 static RECT FooterLabelHitRect(HWND hwnd,int width,int height,int which) {
     HDC dc=GetDC(hwnd);
@@ -1115,7 +1124,7 @@ static RECT FooterLabelHitRect(HWND hwnd,int width,int height,int which) {
     LPCTSTR label=which==0?_T("MIDI PIXEL"):(which==1?VERSION:_T("cslevine+IA"));
     int size=which==0?g_footerAppSize:(which==1?g_footerVersionSize:g_footerAuthorSize);
     int x=which==0?appX:(which==1?versionX:authorsX);
-    int y=(which==0&&g_logoImage)?height-6-19:BottomAlignedTextY(dc,label,size,height);
+    int y=(which==0&&g_logoImage)?height-6-19:(which==0?BottomAlignedTextY(dc,label,size,height):FooterMetaY(dc,height));
     ReleaseDC(hwnd,dc);
     if(which==0&&g_logoImage){RECT r={x-6,y-4,x+172+6,y+19+4};return r;}
     return TextHitRect(hwnd,x,y,label,size);
@@ -1267,8 +1276,9 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     int appX,versionX,authorsX;
     FooterGroupPositions(dc,width,appX,versionX,authorsX);
     DrawAppSignature(dc,appX,height);
-    Txt(dc,versionX,BottomAlignedTextY(dc,VERSION,g_footerVersionSize,height),VERSION,g_footerVersionColor,g_footerVersionSize);
-    Txt(dc,authorsX,BottomAlignedTextY(dc,_T("cslevine+IA"),g_footerAuthorSize,height),_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
+    int metaY=FooterMetaY(dc,height);
+    Txt(dc,versionX,metaY,VERSION,g_footerVersionColor,g_footerVersionSize);
+    Txt(dc,authorsX,metaY,_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
     Txt(dc,width-24,5,_T("X"),RGB(235,235,242),14,FW_BOLD);
 }
 static void ToggleFullscreen(HWND hwnd) {
@@ -1403,8 +1413,9 @@ static void Paint(HWND hwnd) {
         int appX,versionX,authorsX;
         FooterGroupPositions(dc,cr.right,appX,versionX,authorsX);
         DrawAppSignature(dc,appX,cr.bottom);
-        Txt(dc,versionX,BottomAlignedTextY(dc,VERSION,g_footerVersionSize,cr.bottom),VERSION,g_footerVersionColor,g_footerVersionSize);
-        Txt(dc,authorsX,BottomAlignedTextY(dc,_T("cslevine+IA"),g_footerAuthorSize,cr.bottom),_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
+        int metaY=FooterMetaY(dc,cr.bottom);
+        Txt(dc,versionX,metaY,VERSION,g_footerVersionColor,g_footerVersionSize);
+        Txt(dc,authorsX,metaY,_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
         EndPaint(hwnd,&ps);return;
     }
     if (EnsureBackBuffer(hwnd)) BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top,

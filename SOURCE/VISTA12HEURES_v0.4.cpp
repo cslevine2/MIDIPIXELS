@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v0.602");
+static const TCHAR VERSION[] = _T("v0.603");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -128,6 +128,7 @@ static UINT g_keyLeft=VK_LEFT, g_keyRight=VK_RIGHT, g_keyPlayPause=VK_SPACE;
 static UINT g_keyVolumeUp=VK_UP, g_keyVolumeDown=VK_DOWN;
 static UINT g_keyMidiPanic='1';
 static bool g_keyMidiPanicShift=true;
+static bool g_keyMidiPanicByChar=false;
 static bool g_numpadZeroPaused=false;
 static UINT g_keyMiniMode='M',g_keySettings='P',g_keyDisplayMode=VK_TAB;
 static int g_seekSeconds=5;
@@ -246,8 +247,9 @@ static void LoadKeyboardSettings() {
     GetIniValueAnySection(_T("VolumeUp"),value,32,_T("UP")); g_keyVolumeUp=ParseVirtualKey(value,VK_UP);
     GetIniValueAnySection(_T("VolumeDown"),value,32,_T("DOWN")); g_keyVolumeDown=ParseVirtualKey(value,VK_DOWN);
     GetIniValueAnySection(_T("MidiPanic"),value,32,_T("!"));
-    g_keyMidiPanicShift=(_tcscmp(value,_T("!"))==0);
-    g_keyMidiPanic=g_keyMidiPanicShift?'1':ParseVirtualKey(value,'1');
+    g_keyMidiPanicByChar=(_tcscmp(value,_T("!"))==0);
+    g_keyMidiPanicShift=false;
+    g_keyMidiPanic=g_keyMidiPanicByChar?0:ParseVirtualKey(value,'1');
     g_seekSeconds=GetIniIntAnySection(_T("SeekSeconds"),5);
     if(g_seekSeconds<1)g_seekSeconds=1; if(g_seekSeconds>600)g_seekSeconds=600;
     GetIniValueAnySection(_T("MiniMode"),value,32,_T("M")); g_keyMiniMode=ParseVirtualKey(value,'M');
@@ -2370,6 +2372,9 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         return 0;
     }
+    case WM_CHAR:
+        if(g_keyMidiPanicByChar && wp=='!') { MidiPanic(); InvalidateDynamic(hwnd); return 0; }
+        break;
     case WM_KEYDOWN:
         if(wp>='1'&&wp<='5' && !(GetKeyState(VK_SHIFT)&0x8000) && LoadUserPresetShortcut(hwnd,(int)wp-'1')) { InvalidateDynamic(hwnd); return 0; }
         if(wp==VK_RETURN && (lp & (1LL<<24))) { StartPlayback(); InvalidateDynamic(hwnd); return 0; }
@@ -2381,7 +2386,7 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if(wp==VK_PRIOR) { SeekMarker(hwnd,1); return 0; }
         if(wp==VK_NEXT) { SeekMarker(hwnd,-1); return 0; }
-        if(wp==g_keyMidiPanic && (!g_keyMidiPanicShift || (GetKeyState(VK_SHIFT)&0x8000))) { MidiPanic(); InvalidateDynamic(hwnd); return 0; }
+        if(!g_keyMidiPanicByChar && wp==g_keyMidiPanic && (!g_keyMidiPanicShift || (GetKeyState(VK_SHIFT)&0x8000))) { MidiPanic(); InvalidateDynamic(hwnd); return 0; }
         if(wp==g_keyMiniMode){ToggleMiniMode(hwnd);return 0;}
         if(wp==g_keySettings){ShowMidiOutputSettings(hwnd);return 0;}
         if(wp==g_keyDisplayMode){g_trackMode=!g_trackMode;SaveInstrumentDisplaySettings();DestroyBackBuffer();InvalidateRect(hwnd,NULL,FALSE);InvalidateDynamic(hwnd);return 0;}

@@ -1646,6 +1646,8 @@ static void WriteSettingsValues(const std::vector<SettingsValue>& values) {
         WritePrivateProfileString(values[i].section.c_str(),values[i].key.c_str(),values[i].value.c_str(),g_iniPath);
 }
 
+static void SaveSettingsPage(HWND hwnd);
+static void BuildSettingsPage(HWND hwnd,int page);
 static void BuildUserPresetsDirectory(TCHAR* path,DWORD size) {
     lstrcpyn(path,g_iniPath,(int)size);
     TCHAR* slash=_tcsrchr(path,_T('\\'));if(slash)*(slash+1)=0;

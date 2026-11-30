@@ -34,7 +34,7 @@ jobs:
       - name: Assemble versioned package
         shell: powershell
         run: |
-          $package = "PACKAGE_v0.60101"
+          $package = "PACKAGE_v0.601"
           New-Item -ItemType Directory -Force -Path $package | Out-Null
           Copy-Item "VISTA12HEURES_v0.601.EXE" "$package\"
           Copy-Item "SETTINGS_v0.4.INI" "$package\SETTINGS.INI"
@@ -57,6 +57,6 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MIDIPIXELS_v0.601
-          path: PACKAGE_v0.60101\
+          path: PACKAGE_v0.601\
           if-no-files-found: error
           retention-days: 30

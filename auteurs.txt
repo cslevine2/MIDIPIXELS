@@ -2,12 +2,6 @@
         * MIDIPIXELS *
         **************
 
-        créé en "vibe-coding"
-        par Claude-Samuel Lévine
-        à Etretat fin novembre 2026
-        www.cslevine.com
-
-        source C++ par l'I.A. ChatGPT
 
 
 Claude-Samuel Lévine

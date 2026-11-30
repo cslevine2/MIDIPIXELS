@@ -1,13 +1,37 @@
-        **************
-        * MIDIPIXELS *
-        **************
+	******************
+	* ce texte est   *
+	* embeddé dans   *
+	* MIDIPIXELS.EXE *
+	******************
 
+	créé en "vibe-coding"
+	par Claude-Samuel Lévine
+	à Etretat fin novembre 2026
+	www.youtube.com/csamuellevine
+	www.cslevine.com
+
+	source C++ par ChatGPT via GitHUB
+
+https://github.com/cslevine2/vista12heures
+------------------------------------------
+
+
+
+v0.6x  . Presets utilisateur
+         variations de "skins"
+       . bouton PAUSE
+
+v0.5x  . PITCHBEND affiché comme
+         un petit trait contre les notes
+       . PEDALE Sustain reflétée :
+         les notes maintenues restent
+         visibles un peu plus sombres
+       . interface améliorée  (logo)
+       . détails améliorés
 
 v0.4   . encapsulage (embedding)
          des GIF TXT dans l'EXE
-         ( 26.11.2026 )
-
-
+         ( 26.11.2023 )
 
 
 v0.310 . raccourcis clavier "CUBASE"
@@ -20,7 +44,6 @@ v0.308   FENETRE SETTINGS
        . palette couleurs habituel Windows
        . OK Cancel Apply
 	( 24.11.2023 )
-
 
 
 
@@ -116,14 +139,135 @@ lundi 16 novembre - Asn
 
 NOTES
 
+Pour obtenir ce résultat, le requis logiciel est un simple navigateur internet. Je n'ai rien installé d'autre sur l'ordinateur.
 
-Pour obtenir ce résultat, le requis logiciel est un simple navigateur internet.
-Je n'ai rien installé d'autre sur l'ordinateur.
 
-	******************
-	* ce texte est   *
-	* embeddé dans   *
-	* MIDIPIXELS.EXE *
-	******************
 
-cslevine
+
+
+
+
+
+------------------ FR  ------------------
+                LICENCE MIT
+------------------ FR  ------------------
+
+
+
+Copyright (c) 2026 Claude-Samuel Levine
+
+L'autorisation est accordée, gratuitement, à toute personne obtenant une copie de ce logiciel et des fichiers de documentation associés (le « Logiciel »), d'utiliser le Logiciel sans restriction, notamment les droits d'utiliser, copier, modifier, fusionner, publier, distribuer, sous-licencier et/ou vendre des copies du Logiciel, ainsi que d'autoriser les personnes auxquelles le Logiciel est fourni à faire de même, sous réserve des conditions suivantes :
+
+La mention de copyright ci-dessus ainsi que la présente autorisation doivent être incluses dans toutes les copies ou parties substantielles du Logiciel.
+
+LE LOGICIEL EST FOURNI « EN L'ÉTAT », SANS AUCUNE GARANTIE, EXPRESSE OU IMPLICITE, NOTAMMENT SANS GARANTIE DE QUALITÉ MARCHANDE, D'ADÉQUATION À UN USAGE PARTICULIER OU D'ABSENCE DE CONTREFAÇON. EN AUCUN CAS LES AUTEURS OU LES TITULAIRES DU COPYRIGHT NE POURRONT ÊTRE TENUS RESPONSABLES DE TOUT DOMMAGE, RÉCLAMATION OU AUTRE RESPONSABILITÉ, QUE CE SOIT DANS LE CADRE D'UNE ACTION CONTRACTUELLE, DÉLICTUELLE OU AUTRE, DÉCOULANT DU LOGICIEL, DE SON UTILISATION OU DE TOUTE AUTRE OPÉRATION LE CONCERNANT.
+
+
+
+------------------ ENG ------------------
+               MIT License
+------------------ ENG ------------------
+
+
+
+Copyright (c) 2026 Claude-Samuel Levine
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+
+
+
+
+
+
+------------------ FR  ------------------
+              CONTRIBUTIONS
+------------------ FR  ------------------
+
+
+MIDI PIXEL — RECOMMANDATIONS AUX CONTRIBUTEURS
+
+Merci de l'intérêt que vous portez à MIDI PIXEL !
+
+MIDI PIXEL est un projet Open Source. Les contributions, améliorations, modifications et adaptations sont les bienvenues.
+Les recommandations suivantes ont pour objectif de préserver l'histoire du projet et de reconnaître le travail de toutes les personnes qui y participent.
+
+1. AUTEUR ORIGINAL
+
+Les informations relatives à l'auteur original ainsi que les commentaires introductifs (« en-tête ») présents dans le code source font partie intégrante de l'histoire du projet.
+
+Merci de préserver ces informations originales lors de toute modification ou redistribution du code source.
+
+Ne supprimez pas, ne remplacez pas et ne modifiez pas les mentions de l'auteur original.
+
+2. CONTRIBUTEURS
+
+Si vous modifiez ou enrichissez le code source, merci d'ajouter votre nom ainsi qu'une brève description de votre contribution dans la section appropriée des auteurs ou contributeurs.
+
+Cela permet de conserver une trace claire des personnes ayant participé au développement de MIDI PIXEL.
+
+3. MODIFICATIONS
+
+Vous êtes libre d'améliorer, d'adapter, d'étendre ou de réutiliser le code source dans les conditions prévues par la licence MIT.
+
+Lors de la distribution d'une version modifiée, merci de préciser que des modifications ont été apportées et, lorsque cela est pertinent, d'identifier votre version ou votre dérivé comme une version modifiée de MIDI PIXEL.
+
+4. LICENCE
+
+Toute utilisation, modification et redistribution de MIDI PIXEL est régie par les conditions de la licence MIT fournie dans le fichier LICENSE.TXT.
+
+Ces recommandations expriment les conventions souhaitées par le projet en matière de reconnaissance des auteurs et de contributions. Elles ne remplacent pas et ne modifient pas les conditions de la licence MIT.
+
+Merci de contribuer à préserver l'histoire de MIDI PIXEL !
+
+
+
+------------------ ENG ------------------
+               CONTRIBUTING
+------------------ ENG ------------------
+
+
+
+
+MIDI PIXEL — CONTRIBUTING GUIDELINES
+
+Thank you for your interest in MIDI PIXEL!
+
+MIDI PIXEL is an open-source project. Contributions, improvements, modifications and adaptations are welcome.
+The following guidelines are intended to preserve the project's history and acknowledge the work of everyone involved.
+
+1. ORIGINAL AUTHORSHIP
+
+The original author information and introductory comments ("header") present in the source code are an integral part of the project's history.
+
+Please preserve this original information when modifying or redistributing the source code.
+
+Do not remove, replace or alter the original author's credits.
+
+2. CONTRIBUTORS
+
+If you modify or extend the source code, please add your name and a brief description of your contribution to the appropriate author or contributor section.
+
+This helps maintain a clear record of the people who have participated in the development of MIDI PIXEL.
+
+3. MODIFICATIONS
+
+You are free to improve, adapt, extend or reuse the source code under the terms of the MIT License.
+
+When distributing a modified version, please make it clear that changes have been made and, where appropriate, identify your version or fork as a modified version of MIDI PIXEL.
+
+4. LICENSE
+
+All use, modification and redistribution of MIDI PIXEL are governed by the MIT License included in LICENSE.TXT.
+
+These guidelines express the project's authorship and contribution conventions. They do not replace or modify the terms of the MIT License.
+
+Thank you for helping keep the history of MIDI PIXEL alive!
+
+

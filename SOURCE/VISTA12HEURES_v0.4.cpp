@@ -28,7 +28,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v0.504g");
+static const TCHAR VERSION[] = _T("v0.504h");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -52,6 +52,7 @@ static int g_infoScroll = 0;
 static int g_infoWindowWidth=350,g_infoContent=0;
 static std::vector<TCHAR> g_infoText;
 static Gdiplus::Image* g_authorsGif=NULL;
+static Gdiplus::Image* g_logoImage=NULL;
 static IStream* g_authorsGifStream=NULL;
 static GUID g_gifFrameDimension={};
 static UINT g_gifFrameCount=0,g_gifFrameIndex=0;
@@ -214,6 +215,17 @@ static UINT ParseVirtualKey(const TCHAR* value, UINT fallback) {
     }
     return fallback;
 }
+static void LoadLogoImage() {
+    TCHAR path[MAX_PATH]={};
+    lstrcpyn(path,g_iniPath,MAX_PATH);
+    TCHAR* slash=_tcsrchr(path,_T('\\'));
+    if(slash)*(slash+1)=0;
+    _tcscat_s(path,MAX_PATH,_T("datas programme\\logo.png"));
+    Gdiplus::Image* image=new Gdiplus::Image(path);
+    if(image->GetLastStatus()==Gdiplus::Ok)g_logoImage=image;
+    else delete image;
+}
+
 static void LoadInstrumentDisplaySettings() {
  TCHAR mode[32]={};GetIniValueAnySection(_T("instrumentsMidiMode"),mode,32,_T("canal"));
  g_trackMode=(_tcsicmp(mode,_T("track"))==0);
@@ -1059,8 +1071,32 @@ static int BottomAlignedTextY(HDC dc,LPCTSTR text,int size,int height,int margin
     SIZE z=MeasureLabel(dc,text,size,weight);
     return height-margin-z.cy;
 }
+static void LoadInfoPositions(HDC dc,int width,int size,int& loadX,int& infoX) {
+    SIZE load=MeasureLabel(dc,_T("LOAD"),size,FW_SEMIBOLD);
+    SIZE info=MeasureLabel(dc,_T("INFO"),size,FW_SEMIBOLD);
+    const int gap=28;
+    const int total=load.cx+gap+info.cx;
+    loadX=(width-total)/2;
+    infoX=loadX+load.cx+gap;
+}
+static void LoadInfoPositionsForWindow(HWND hwnd,int width,int size,int& loadX,int& infoX) {
+    HDC dc=GetDC(hwnd);
+    if(!dc){loadX=width/2-24;infoX=width/2+45;return;}
+    LoadInfoPositions(dc,width,size,loadX,infoX);
+    ReleaseDC(hwnd,dc);
+}
+static void DrawAppSignature(HDC dc,int x,int height) {
+    if(g_logoImage) {
+        Gdiplus::Graphics graphics(dc);
+        graphics.DrawImage(g_logoImage,x,height-6-19,172,19);
+    } else {
+        LPCTSTR label=_T("MIDI PIXEL");
+        Txt(dc,x,BottomAlignedTextY(dc,label,g_footerAppSize,height),label,g_footerAppColor,g_footerAppSize);
+    }
+}
 static void FooterGroupPositions(HDC dc,int width,int& appX,int& versionX,int& authorsX) {
     SIZE a=MeasureLabel(dc,_T("MIDI PIXEL"),g_footerAppSize);
+    if(g_logoImage){a.cx=172;a.cy=19;}
     SIZE v=MeasureLabel(dc,VERSION,g_footerVersionSize);
     SIZE u=MeasureLabel(dc,_T("cslevine+IA"),g_footerAuthorSize);
     const int gap=20;
@@ -1077,8 +1113,9 @@ static RECT FooterLabelHitRect(HWND hwnd,int width,int height,int which) {
     LPCTSTR label=which==0?_T("MIDI PIXEL"):(which==1?VERSION:_T("cslevine+IA"));
     int size=which==0?g_footerAppSize:(which==1?g_footerVersionSize:g_footerAuthorSize);
     int x=which==0?appX:(which==1?versionX:authorsX);
-    int y=BottomAlignedTextY(dc,label,size,height);
+    int y=(which==0&&g_logoImage)?height-6-19:BottomAlignedTextY(dc,label,size,height);
     ReleaseDC(hwnd,dc);
+    if(which==0&&g_logoImage){RECT r={x-6,y-4,x+172+6,y+19+4};return r;}
     return TextHitRect(hwnd,x,y,label,size);
 }
 static RECT ModeLabelHitRect(HWND hwnd,int height) {
@@ -1218,15 +1255,16 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     FillRectColor(dc, RECT{ 0, barY + g_progressHeight, width, height }, g_uiTransportBottom);
     FillRectColor(dc, RECT{ 0, barY, width, barY + 2 }, g_uiTransportEdge);
     int controlsY = barY + g_progressHeight + 9;
+    int loadX=0,infoX=0; LoadInfoPositions(dc,width,g_buttonsFontSize,loadX,infoX);
     Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),g_buttonsFontSize);
     Txt(dc,40,BottomAlignedTextY(dc,g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),g_modeFontSize,height),g_trackMode?_T("TRACK MODE"):_T("MIDI MODE"),RGB(190,190,205),g_modeFontSize);
-    Txt(dc, width / 2 - 24, controlsY, _T("LOAD"), RGB(235, 235, 242), g_buttonsFontSize, FW_SEMIBOLD);
-    Txt(dc, width / 2 + 45, controlsY, _T("INFO"), label, g_buttonsFontSize, FW_SEMIBOLD);
+    Txt(dc, loadX, controlsY, _T("LOAD"), RGB(235, 235, 242), g_buttonsFontSize, FW_SEMIBOLD);
+    Txt(dc, infoX, controlsY, _T("INFO"), label, g_buttonsFontSize, FW_SEMIBOLD);
     Txt(dc, width - 115, controlsY, _T("STOP"), RGB(235, 235, 242), g_buttonsFontSize, FW_SEMIBOLD);
     Txt(dc, width - 55, controlsY, _T("PLAY"), RGB(235, 235, 242), g_buttonsFontSize, FW_SEMIBOLD);
     int appX,versionX,authorsX;
     FooterGroupPositions(dc,width,appX,versionX,authorsX);
-    Txt(dc,appX,BottomAlignedTextY(dc,_T("MIDI PIXEL"),g_footerAppSize,height),_T("MIDI PIXEL"),g_footerAppColor,g_footerAppSize);
+    DrawAppSignature(dc,appX,height);
     Txt(dc,versionX,BottomAlignedTextY(dc,VERSION,g_footerVersionSize,height),VERSION,g_footerVersionColor,g_footerVersionSize);
     Txt(dc,authorsX,BottomAlignedTextY(dc,_T("cslevine+IA"),g_footerAuthorSize,height),_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
     Txt(dc,width-24,5,_T("X"),RGB(235,235,242),14,FW_BOLD);
@@ -1343,8 +1381,9 @@ static void Paint(HWND hwnd) {
         HFONT om=(HFONT)SelectObject(dc,mf);SIZE z={};GetTextExtentPoint32(dc,timeText,lstrlen(timeText),&z);SelectObject(dc,om);DeleteObject(mf);
         int ty=(g_progressHeight-fs)/2;Txt(dc,cr.right-z.cx-14,ty,timeText,RGB(235,235,242),fs);Txt(dc,20,ty,g_fileName,RGB(235,235,242),fs);
         Txt(dc,40,controlsY,_T("SETTINGS"),RGB(235,235,242),g_buttonsFontSize);
-        Txt(dc,cr.right/2-24,controlsY,_T("LOAD"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
-        Txt(dc,cr.right/2+45,controlsY,_T("INFO"),RGB(190,190,205),g_buttonsFontSize,FW_SEMIBOLD);
+        int loadX=0,infoX=0; LoadInfoPositions(dc,cr.right,g_buttonsFontSize,loadX,infoX);
+        Txt(dc,loadX,controlsY,_T("LOAD"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
+        Txt(dc,infoX,controlsY,_T("INFO"),RGB(190,190,205),g_buttonsFontSize,FW_SEMIBOLD);
         Txt(dc,cr.right-115,controlsY,_T("STOP"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
         Txt(dc,cr.right-55,controlsY,_T("PLAY"),RGB(235,235,242),g_buttonsFontSize,FW_SEMIBOLD);
         int miniTop=MiniScreenTop();
@@ -1361,7 +1400,7 @@ static void Paint(HWND hwnd) {
         }
         int appX,versionX,authorsX;
         FooterGroupPositions(dc,cr.right,appX,versionX,authorsX);
-        Txt(dc,appX,BottomAlignedTextY(dc,_T("MIDI PIXEL"),g_footerAppSize,cr.bottom),_T("MIDI PIXEL"),g_footerAppColor,g_footerAppSize);
+        DrawAppSignature(dc,appX,cr.bottom);
         Txt(dc,versionX,BottomAlignedTextY(dc,VERSION,g_footerVersionSize,cr.bottom),VERSION,g_footerVersionColor,g_footerVersionSize);
         Txt(dc,authorsX,BottomAlignedTextY(dc,_T("cslevine+IA"),g_footerAuthorSize,cr.bottom),_T("cslevine+IA"),g_footerAuthorColor,g_footerAuthorSize);
         EndPaint(hwnd,&ps);return;
@@ -2109,8 +2148,9 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             RECT miniHit={MINI_SCREEN_X,miniTop,MINI_SCREEN_X+MINI_SCREEN_W,miniTop+MINI_SCREEN_H};
             if(x>=miniHit.left&&x<miniHit.right&&y>=miniHit.top&&y<miniHit.bottom){ToggleMiniMode(hwnd);return 0;}
             RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),g_buttonsFontSize);
-            RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
-            RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
+            int loadX=0,infoX=0; LoadInfoPositionsForWindow(hwnd,client.right,g_buttonsFontSize,loadX,infoX);
+            RECT loadHit=TextHitRect(hwnd,loadX,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT infoHit=TextHitRect(hwnd,infoX,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
             RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);
             RECT playHit=TextHitRect(hwnd,client.right-55,controlsY,_T("PLAY"),g_buttonsFontSize,FW_SEMIBOLD);
             if(PointInRect(playHit,x,y)){StartPlayback();InvalidateDynamic(hwnd);return 0;}
@@ -2140,13 +2180,14 @@ static LRESULT CALLBACK WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         }
         if (y >= barY + g_progressHeight) {
             const int controlsY=barY+g_progressHeight+9;
-            RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),12);
+            RECT settingsHit=TextHitRect(hwnd,40,controlsY,_T("SETTINGS"),g_buttonsFontSize);
             RECT modeHit=ModeLabelHitRect(hwnd,client.bottom);
             RECT appHit=FooterLabelHitRect(hwnd,client.right,client.bottom,0);
             RECT versionHit=FooterLabelHitRect(hwnd,client.right,client.bottom,1);
             RECT authorsHit=FooterLabelHitRect(hwnd,client.right,client.bottom,2);
-            RECT loadHit=TextHitRect(hwnd,client.right/2-24,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
-            RECT infoHit=TextHitRect(hwnd,client.right/2+45,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
+            int loadX=0,infoX=0; LoadInfoPositionsForWindow(hwnd,client.right,g_buttonsFontSize,loadX,infoX);
+            RECT loadHit=TextHitRect(hwnd,loadX,controlsY,_T("LOAD"),g_buttonsFontSize,FW_SEMIBOLD);
+            RECT infoHit=TextHitRect(hwnd,infoX,controlsY,_T("INFO"),g_buttonsFontSize,FW_SEMIBOLD);
             RECT stopHit=TextHitRect(hwnd,client.right-115,controlsY,_T("STOP"),g_buttonsFontSize,FW_SEMIBOLD);
             RECT playHit=TextHitRect(hwnd,client.right-55,controlsY,_T("PLAY"),g_buttonsFontSize,FW_SEMIBOLD);
             bool handled=false;
@@ -2219,6 +2260,7 @@ int APIENTRY WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show) {
     lstrcpyn(g_iniPath, exe, MAX_PATH);
     TCHAR* slash = _tcsrchr(g_iniPath, _T('\\')); if (slash) *(slash + 1) = 0;
     _tcscat_s(g_iniPath, MAX_PATH, _T("SETTINGS.INI"));
+    LoadLogoImage();
 
     LoadColorPalette();
     LoadInterfaceColors();
@@ -2282,6 +2324,6 @@ int APIENTRY WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int show) {
         LocalFree(argv);
     }
     MSG msg; while (GetMessage(&msg, NULL, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessage(&msg); }
-    CloseAuthorsGif();if(g_gdiplusToken)Gdiplus::GdiplusShutdown(g_gdiplusToken);
+    CloseAuthorsGif();if(g_logoImage){delete g_logoImage;g_logoImage=NULL;}if(g_gdiplusToken)Gdiplus::GdiplusShutdown(g_gdiplusToken);
     return (int)msg.wParam;
 }

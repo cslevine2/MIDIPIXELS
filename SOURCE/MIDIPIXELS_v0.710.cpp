@@ -352,7 +352,7 @@ static void LoadInterfaceColors() {
     g_fullScreenNotePixelW=8;g_fullScreenNotePixelH=8;
     TCHAR fullNotePixelWH[64]={};
     if(GetIniValueAnySection(_T("FullScreen_NotePixelWH"),fullNotePixelWH,64,_T(""))){int nw=8,nh=8;if(_stscanf_s(fullNotePixelWH,_T(" %d , %d"),&nw,&nh)==2){if(nw>=1&&nw<=64)g_fullScreenNotePixelW=nw;if(nh>=1&&nh<=64)g_fullScreenNotePixelH=nh;}}
-    g_fullScreenLineThickness=GetIniIntAnySection(_T("FullScreen_LineThickness"),2);if(g_fullScreenLineThickness<1)g_fullScreenLineThickness=1;if(g_fullScreenLineThickness>8)g_fullScreenLineThickness=8;
+    g_fullScreenLineThickness=GetIniIntAnySection(_T("FullScreen_LineThickness"),2);if(g_fullScreenLineThickness<1)g_fullScreenLineThickness=1;if(g_fullScreenLineThickness>128)g_fullScreenLineThickness=128;
     g_fullScreenInterlinesH=GetIniIntAnySection(_T("FullScreen_InterlinesH"),24);if(g_fullScreenInterlinesH<1)g_fullScreenInterlinesH=1;if(g_fullScreenInterlinesH>100)g_fullScreenInterlinesH=100;
     g_fullScreenSharpPixelShift=GetIniIntAnySection(_T("FullScreen_SharpPixelShift"),1);if(g_fullScreenSharpPixelShift<0)g_fullScreenSharpPixelShift=0;if(g_fullScreenSharpPixelShift>16)g_fullScreenSharpPixelShift=16;
     g_sharpPixelShift = GetIniIntAnySection(_T("SharpPixelShift"),1);

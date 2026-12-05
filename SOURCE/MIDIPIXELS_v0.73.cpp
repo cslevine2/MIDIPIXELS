@@ -322,7 +322,9 @@ static void LoadInterfaceColors() {
     g_instrumentFontSize=GetIniIntAnySection(_T("InstrumentFontSize"),9);
     g_instrumentFontColorOverride=false;
     TCHAR instrumentFontColor[64]={};
-    if(GetIniValueAnySection(_T("InstrumentFontColor"),instrumentFontColor,64,_T(""))){
+    GetPrivateProfileString(_T("Interface"),_T("InstrumentFontColor"),_T(""),instrumentFontColor,64,g_iniPath);
+    if(!instrumentFontColor[0])GetIniValueAnySection(_T("InstrumentFontColor"),instrumentFontColor,64,_T(""));
+    if(instrumentFontColor[0]){
         int r=0,g=0,b=0;
         if(_stscanf_s(instrumentFontColor,_T("%d , %d , %d"),&r,&g,&b)==3 && r>=0&&r<=255 && g>=0&&g<=255 && b>=0&&b<=255){
             g_instrumentFontColor=RGB(r,g,b);

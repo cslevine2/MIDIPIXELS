@@ -6,6 +6,7 @@
 // ============================================================
 
 #define WIN32_LEAN_AND_MEAN
+/* v0.91: stable, named preset shortcut keys; avoid temporary key/label pointers. */
 #include <windows.h>
 #include <objidl.h>
 #include <gdiplus.h>

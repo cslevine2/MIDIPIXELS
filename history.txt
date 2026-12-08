@@ -6,7 +6,7 @@
 
 	créé en "vibe-coding"
 	par Claude-Samuel Lévine
-	à Etretat fin novembre 2026
+	Etretat       nov déc 2026
 	www.youtube.com/csamuellevine
 	www.cslevine.com
 
@@ -16,14 +16,23 @@ https://github.com/cslevine2/vista12heures
 ------------------------------------------
 
 
+v1.0     J'auto-proclame MIDIPIXELS VALIDÉ !
+         ( 8 décembre 2026 - Asn )
+
+v0.9x  . raccourcis claviers tous configurables
+       . marge haut d'écran
+       . l'appel du preset utilisateur n°1
+         remplace SETTINGS.INI
+         par le 1er fichier INI
+         du dossier "datas utilisateur"
+
+v0.8x  . PERCUSSIONS ont leur propre forme
+       . couleurs pour tous les textes
 
 v0.7x  . MODE CANAL affichage simplifié
          pas de nom sur pistes vierges
-       . fenêtre Settings conformée
-         ( 4.12.2026 )
 
-v0.6x  . Presets utilisateur
-         variations de "skins"
+v0.6x  . Presets utilisateur de "skins"
        . bouton PAUSE
          ( 30.11.2026 )
 
@@ -31,40 +40,28 @@ v0.5x  . PITCHBEND affiché comme
          un petit trait contre les notes
        . PEDALE Sustain reflétée :
          les notes maintenues restent
-         visibles un peu plus sombres
-       . interface améliorée  (logo)
-       . interface zone bas plus haute
+         visibles mais luminosité /2
          ( 29.11.2026 )
 
 v0.4   . encapsulage (embedding)
          des GIF TXT dans l'EXE
-         ( 26.11.2023 )
-
 
 v0.310 . raccourcis clavier "CUBASE"
+         (PLAY ENTER, PAUSE 0 STOP 0 )
 
 v0.309 . ! = Midi Panic ( All notes off )
-
 
 v0.308   FENETRE SETTINGS
        . style standard habituel Windows
        . palette couleurs habituel Windows
        . OK Cancel Apply
-	( 24.11.2023 )
-
-
-
-
 
 v0.305 fenêtres textes optimisées
        boutons windows discrets
        noms d'auteurs intégrés au .EXE
-       ( 23.11.2026 )
-
 
 v0.304 la taille des PIXEL-NOTES
        est personnalisable
-
 
 v0.303 affichage des champs
        0x03 Title/Track name
@@ -75,36 +72,30 @@ v0.303 affichage des champs
 
 v0.3   affichage des crédits
        et de ce texte
-       ( 22.11.2026 )
 
-v0.01  fist beta
+v0.01  1ère version Beta
        progress bar seek
        ( 19 nov 2026  22:53 )
 
 
 
-
-
 vA0.016 windows MIDI output support
-        PREMIERE ECOUTE REELLE
-        des musiques .MID
-        vers le haut parleur
-
+        PREMIERE ECOUTE RÉELLE
 
 vA0.014 GM-XG programm-table XML
 
-vA0.012 marker visuel pour C3 et octaves
+vA0.012 repères C3 et octaves sur les lignes
 
 vA0.010 palette interface configurable
         via SETTINGS.INI
 
+vA0.006 1er INPUT réel depuis MIDI file
+        DEBUT DU FONCTIONNEMENT
+        DE MIDIPIXELS
 
-vA0.006 input depuis Standard MIDI file
-        et Real Note display
 
 
-
-vA0.005 TEST generic channel animation
+vA0.005 test generic channel animation
 
 vA0.004 Notes au dessus des lignes
         ( 19 nov 2026  17:46 )
@@ -113,9 +104,6 @@ vA0.003 POSITION DE LA FENETRE mémorisée
         dans X,Y,hauteur, largeur
         LA BASE obligée pour tout logiciel
         qui respecte l'espace de l'utilisateur.
-
-
-
 
 vA0.002 alpha
         choix de passer par GitHUB
@@ -127,12 +115,7 @@ vA0.002 alpha
         au lieu de
         "MIDIPIXELS"
 
-
-
 vA0.001 test d'un script python .py        
-
-
-
 
 lundi 16 novembre - Asn
        première discussion
@@ -146,7 +129,7 @@ lundi 16 novembre - Asn
 
 NOTES
 
-Pour obtenir ce résultat, le requis logiciel est un simple navigateur internet. Je n'ai rien installé d'autre sur l'ordinateur.
+Pour obtenir ce résultat en IA vibe coding : le requis logiciel a été un simple navigateur internet. ( + un compte ChatGPT + un compte GitHub + un compte email). Fonctionnement testé sur Windows 11, Windows 10 et Windows 7.
 
 
 
@@ -251,29 +234,28 @@ The following guidelines are intended to preserve the project's history and ackn
 
 1. ORIGINAL AUTHORSHIP
 
-The original author information and introductory comments ("header") present in the source code are an integral part of the project's history.
+The original author information and introductory comments ("header") present in the code source are an integral part of the project's history.
 
-Please preserve this original information when modifying or redistributing the source code.
+Please preserve this original information when modifying or redistributing the code source.
 
 Do not remove, replace or alter the original author's credits.
 
 2. CONTRIBUTORS
 
-If you modify or extend the source code, please add your name and a brief description of your contribution to the appropriate author or contributor section.
+If you modify or extend the code source, please add your name and a brief description of your contribution to the appropriate author or contributor section.
 
 This helps maintain a clear record of the people who have participated in the development of MIDI PIXEL.
 
 3. MODIFICATIONS
 
-You are free to improve, adapt, extend or reuse the source code under the terms of the MIT License.
+You are free to improve, adapt, extend or reuse the code source under the terms of the MIT License.
 
 When distributing a modified version, please make it clear that changes have been made and, where appropriate, identify your version or fork as a modified version of MIDI PIXEL.
 
 4. LICENSE
 
-All use, modification and redistribution of MIDI PIXEL are governed by the MIT License included in LICENSE.TXT.
+All use, modification and redistribution of MIDI PIXEL are governed by the MIT License included in the LICENSE.TXT file.
 
 These guidelines express the project's authorship and contribution conventions. They do not replace or modify the terms of the MIT License.
 
 Thank you for helping keep the history of MIDI PIXEL alive!
-

@@ -7,13 +7,12 @@
 	créé en "vibe-coding"
 	par Claude-Samuel Lévine
 	Etretat       nov déc 2026
-	www.youtube.com/csamuellevine
-	www.cslevine.com
 
 	source C++ par ChatGPT via GitHUB
 
-https://github.com/cslevine2/vista12heures
-------------------------------------------
+
+https://github.com/cslevine2/MIDIPIXELS
+---------------------------------------
 
 
 v1.0     J'auto-proclame MIDIPIXELS VALIDÉ !
@@ -126,6 +125,12 @@ lundi 16 novembre - Asn
        dans mon PC
 
 
+-----------------------------
+www.youtube.com/csamuellevine
+www.cslevine.com
+www.chatgpt.com
+
+
 
 NOTES
 
@@ -212,9 +217,9 @@ Lors de la distribution d'une version modifiée, merci de préciser que des modi
 
 Toute utilisation, modification et redistribution de MIDI PIXEL est régie par les conditions de la licence MIT fournie dans le fichier LICENSE.TXT.
 
-Ces recommandations expriment les conventions souhaitées par le projet en matière de reconnaissance des auteurs et de contributions. Elles ne remplacent pas et ne modifient pas les conditions de la licence MIT.
+Ces recommandations expriment les conventions souhaitées par le projet en matière de reconnaissance des auteurs et de contributions.
 
-Merci de contribuer à préserver l'histoire de MIDI PIXEL !
+Merci de contribuer à préserver l'histoire du projet MIDI PIXEL !
 
 
 
@@ -230,7 +235,7 @@ MIDI PIXEL — CONTRIBUTING GUIDELINES
 Thank you for your interest in MIDI PIXEL!
 
 MIDI PIXEL is an open-source project. Contributions, improvements, modifications and adaptations are welcome.
-The following guidelines are intended to preserve the project's history and acknowledge the work of everyone involved.
+The following guidelines are intended to preserve the project's authorship and contribution conventions.
 
 1. ORIGINAL AUTHORSHIP
 
@@ -254,7 +259,7 @@ When distributing a modified version, please make it clear that changes have bee
 
 4. LICENSE
 
-All use, modification and redistribution of MIDI PIXEL are governed by the MIT License included in the LICENSE.TXT.
+All use, modification and redistribution of MIDI PIXEL are governed by the MIT License included in LICENSE.TXT.
 
 These guidelines express the project's authorship and contribution conventions. They do not replace or modify the terms of the MIT License.
 

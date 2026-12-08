@@ -1,4 +1,4 @@
-# MIDIPIXELS v0.92A
+# MIDIPIXELS v0.93
 name: Build MIDI PIXEL (Windows)
 
 on:
@@ -31,9 +31,9 @@ jobs:
           if (-not $vs) { throw "Visual Studio installation not found." }
           $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvarsall.bat"
           if (-not (Test-Path $vcvars)) { throw "MSVC environment script not found: $vcvars" }
-          $exe = "MIDIPIXELS_v0.92A.EXE"
+          $exe = "MIDIPIXELS_v0.93.EXE"
           $resource = "MIDI_PIXEL.res"
-          $command = "`"$vcvars`" x86 && rc /nologo /fo $resource RESOURCES\MIDIPIXEL_v0.4.rc && cl /nologo /O2 /MT /W4 /DWIN32_LEAN_AND_MEAN SOURCE\MIDIPIXELS_v0.92A.cpp $resource /link /SUBSYSTEM:WINDOWS /OUT:$exe user32.lib gdi32.lib comdlg32.lib winmm.lib shell32.lib gdiplus.lib comctl32.lib ole32.lib"
+          $command = "`"$vcvars`" x86 && rc /nologo /fo $resource RESOURCES\MIDIPIXEL_v0.4.rc && cl /nologo /O2 /MT /W4 /DWIN32_LEAN_AND_MEAN SOURCE\MIDIPIXELS_v0.93.cpp $resource /link /SUBSYSTEM:WINDOWS /OUT:$exe user32.lib gdi32.lib comdlg32.lib winmm.lib shell32.lib gdiplus.lib comctl32.lib ole32.lib"
           cmd.exe /d /c $command
           if ($LASTEXITCODE -ne 0) { throw "MSVC compilation failed with exit code $LASTEXITCODE" }
           if (-not (Test-Path $exe)) { throw "$exe was not produced." }
@@ -41,9 +41,9 @@ jobs:
       - name: Assemble versioned package
         shell: powershell
         run: |
-          $package = "PACKAGE_v0.92A"
+          $package = "PACKAGE_v0.93"
           New-Item -ItemType Directory -Force -Path $package | Out-Null
-          Copy-Item "MIDIPIXELS_v0.92A.EXE" "$package\"
+          Copy-Item "MIDIPIXELS_v0.93.EXE" "$package\"
           Copy-Item "SETTINGS.INI" "$package\SETTINGS.INI"
           if (Test-Path "MIDIOUT.INI") { Copy-Item "MIDIOUT.INI" "$package\" }
           New-Item -ItemType Directory -Force -Path "$package\datas programme" | Out-Null
@@ -56,14 +56,14 @@ jobs:
             if (Test-Path $asset) { Copy-Item $asset "$package\infos\" }
           }
           if (Test-Path "auteurs.gif") { Copy-Item "auteurs.gif" "$package\infos\auteurs.GIF" }
-          Copy-Item "SOURCE\MIDIPIXELS_v0.92A.cpp" "$package\infos\programme_source\MIDIPIXELS.cpp"
+          Copy-Item "SOURCE\MIDIPIXELS_v0.93.cpp" "$package\infos\programme_source\MIDIPIXELS.cpp"
           Copy-Item "RESOURCES\Midipixel.ico" "$package\infos\"
           if (-not (Test-Path "$package\SETTINGS.INI")) { throw "Versioned SETTINGS.INI missing." }
 
       - name: Upload versioned package
         uses: actions/upload-artifact@v4
         with:
-          name: MIDIPIXELS_v0.92A
-          path: PACKAGE_v0.92A\
+          name: MIDIPIXELS_v0.93
+          path: PACKAGE_v0.93\
           if-no-files-found: error
           retention-days: 30

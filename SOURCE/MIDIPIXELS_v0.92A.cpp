@@ -7,6 +7,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 /* v0.92A: preset 1 replaces SETTINGS.INI with an exact master-preset copy. */
+/* Build marker: source and workflow are synchronized for this release. */
 #include <windows.h>
 #include <objidl.h>
 #include <gdiplus.h>

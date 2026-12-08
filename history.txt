@@ -254,7 +254,7 @@ When distributing a modified version, please make it clear that changes have bee
 
 4. LICENSE
 
-All use, modification and redistribution of MIDI PIXEL are governed by the MIT License included in the LICENSE.TXT file.
+All use, modification and redistribution of MIDI PIXEL are governed by the MIT License included in the LICENSE.TXT.
 
 These guidelines express the project's authorship and contribution conventions. They do not replace or modify the terms of the MIT License.
 

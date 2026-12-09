@@ -1,0 +1,63 @@
+name: Build MIDIPIXELS VST3 Alpha
+
+on:
+  push:
+    paths:
+      - "VST3/**"
+      - ".github/workflows/build-vst3-alpha.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-vst3:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure VST3
+        shell: pwsh
+        run: cmake -S VST3 -B build-vst3 -A x64 -DSMTG_CREATE_PLUGIN_LINK=0
+
+      - name: Compile VST3
+        shell: pwsh
+        run: cmake --build build-vst3 --config Release --parallel
+
+      - name: Assemble ZIP
+        shell: pwsh
+        run: |
+          $found = Get-ChildItem "build-vst3" -Recurse -Directory -Filter "*.vst3" |
+            Where-Object { $_.Name -eq "MIDIPIXELS_VST.vst3" } |
+            Select-Object -First 1
+          if (-not $found) { throw "Compiled VST3 bundle not found." }
+          $stage = "MIDIPIXELS_VST_vA0.01"
+          New-Item -ItemType Directory -Force -Path "$stage\datas\datas utilisateur", "$stage\datas\infos" | Out-Null
+          Copy-Item $found.FullName "$stage\MIDIPIXELS.vst3" -Recurse
+          Copy-Item "SETTINGS.INI" "$stage\datas\SETTINGS.INI"
+          if (Test-Path "datas utilisateur") {
+            Copy-Item "datas utilisateur\*" "$stage\datas\datas utilisateur\" -Recurse -Force
+          }
+          if (Test-Path "history.txt") { Copy-Item "history.txt" "$stage\datas\infos\" }
+          @'
+          $ErrorActionPreference = "Stop"
+          $source = Join-Path $PSScriptRoot "MIDIPIXELS.vst3"
+          $target = Join-Path $env:CommonProgramFiles "VST3\MIDIPIXELS.vst3"
+          if (-not (Test-Path $source)) { throw "MIDIPIXELS.vst3 is missing." }
+          New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+          if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+          Copy-Item $source $target -Recurse
+          Write-Host "Installed to $target"
+          '@ | Set-Content "$stage\INSTALL.ps1" -Encoding UTF8
+          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST vA0.01.ZIP" -Force
+
+      - name: Upload alpha ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MIDIPIXELS_VST_vA0.01
+          path: "MIDIPIXELS_VST vA0.01.ZIP"
+          if-no-files-found: error
+          retention-days: 30

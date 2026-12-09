@@ -1,5 +1,6 @@
 #pragma once
 #include "public.sdk/source/vst/vstaudioeffect.h"
+#include <cstring>
 
 namespace Steinberg {
 class MIDIPixelsProcessor final : public Vst::AudioEffect {

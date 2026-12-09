@@ -12,7 +12,7 @@ MIDIPixelsProcessor::MIDIPixelsProcessor() { setControllerClass(kMIDIPixelsContr
 tresult PLUGIN_API MIDIPixelsProcessor::initialize(FUnknown* context) {
     tresult r = AudioEffect::initialize(context);
     if (r != kResultOk) return r;
-    addEventInput(STR16("MIDIPIXELS"), 16);
+    addEventInput(STR16("MIDIPIXELS"), 1);
     return kResultOk;
 }
 
@@ -21,31 +21,34 @@ tresult PLUGIN_API MIDIPixelsProcessor::process(ProcessData& data) {
     const int32 count = data.inputEvents->getEventCount();
     for (int32 i = 0; i < count; ++i) {
         Event e{};
-        if (data.inputEvents->getEvent(i, e) != kResultOk) continue;
-        if (e.busIndex != 0 || e.channel < 0 || e.channel >= 16) continue;
-        const int ch = e.channel;
+        if (data.inputEvents->getEvent(i, e) != kResultOk || e.busIndex != 0) continue;
+        int ch = -1;
         switch (e.type) {
         case Event::kNoteOnEvent:
-            if (e.noteOn.pitch < 128) {
-                if (e.noteOn.velocity > 0.0f) {
-                    MidipixelsVst::g_state.velocity[ch][e.noteOn.pitch].store(
-                        static_cast<uint8_t>(e.noteOn.velocity * 127.0f));
-                    MidipixelsVst::g_state.notes[ch][e.noteOn.pitch].store(1);
-                } else MidipixelsVst::g_state.notes[ch][e.noteOn.pitch].store(0);
+            ch = e.noteOn.channel;
+            if (ch < 0 || ch >= 16 || e.noteOn.pitch < 0 || e.noteOn.pitch >= 128) break;
+            if (e.noteOn.velocity > 0.0f) {
+                MidipixelsVst::g_state.velocity[ch][e.noteOn.pitch].store(
+                    static_cast<uint8_t>(e.noteOn.velocity * 127.0f));
+                MidipixelsVst::g_state.notes[ch][e.noteOn.pitch].store(1);
+            } else {
+                MidipixelsVst::g_state.notes[ch][e.noteOn.pitch].store(0);
             }
             break;
         case Event::kNoteOffEvent:
-            if (e.noteOff.pitch < 128) MidipixelsVst::g_state.notes[ch][e.noteOff.pitch].store(0);
+            ch = e.noteOff.channel;
+            if (ch >= 0 && ch < 16 && e.noteOff.pitch >= 0 && e.noteOff.pitch < 128)
+                MidipixelsVst::g_state.notes[ch][e.noteOff.pitch].store(0);
             break;
-        case Event::kLegacyMIDICCOutEvent: {
-            const int cc = e.midiCCOut.controlNumber;
-            const int value = e.midiCCOut.value;
-            if (cc == 64) MidipixelsVst::g_state.sustain[ch].store(value);
-            else if (cc == 11) MidipixelsVst::g_state.expression[ch].store(value);
-            else if (cc == 10) MidipixelsVst::g_state.pan[ch].store(value);
-            break;
-        }
-        case Event::kDataEvent:
+        case Event::kLegacyMIDICCOutEvent:
+            ch = e.midiCCOut.channel;
+            if (ch < 0 || ch >= 16) break;
+            if (e.midiCCOut.controlNumber == 64)
+                MidipixelsVst::g_state.sustain[ch].store(e.midiCCOut.value);
+            else if (e.midiCCOut.controlNumber == 11)
+                MidipixelsVst::g_state.expression[ch].store(e.midiCCOut.value);
+            else if (e.midiCCOut.controlNumber == 10)
+                MidipixelsVst::g_state.pan[ch].store(e.midiCCOut.value);
             break;
         default:
             break;

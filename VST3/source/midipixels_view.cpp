@@ -2,6 +2,7 @@
 #include "midipixels_shared.h"
 #include "pluginterfaces/gui/iplugview.h"
 #include <windowsx.h>
+#include <cstring>
 
 using namespace Steinberg;
 
@@ -38,11 +39,16 @@ tresult PLUGIN_API MIDIPixelsView::attached(void* parent, FIDString type) {
     window_ = CreateWindowExW(0, kClassName, L"MIDIPIXELS", WS_CHILD | WS_VISIBLE,
         0, 0, kWidth, kHeight, static_cast<HWND>(parent), nullptr,
         GetModuleHandleW(nullptr), this);
-    if (window_) SetTimer(window_, 1, 33, nullptr);\n    return window_ ? kResultOk : kResultFalse;
+    if (window_) SetTimer(window_, 1, 33, nullptr);
+    return window_ ? kResultOk : kResultFalse;
 }
 
 tresult PLUGIN_API MIDIPixelsView::removed() {
-    if (window_) { KillTimer(window_, 1); DestroyWindow(window_); window_ = nullptr; }
+    if (window_) {
+        KillTimer(window_, 1);
+        DestroyWindow(window_);
+        window_ = nullptr;
+    }
     return kResultOk;
 }
 
@@ -67,8 +73,11 @@ LRESULT CALLBACK MIDIPixelsView::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPAR
     if (msg == WM_PAINT) {
         PAINTSTRUCT ps{};
         HDC dc = BeginPaint(hwnd, &ps);
-        RECT rc{}; GetClientRect(hwnd, &rc);
-        HBRUSH background = CreateSolidBrush(RGB(20, 20, 27));\n        FillRect(dc, &rc, background);\n        DeleteObject(background);
+        RECT rc{};
+        GetClientRect(hwnd, &rc);
+        HBRUSH background = CreateSolidBrush(RGB(20, 20, 27));
+        FillRect(dc, &rc, background);
+        DeleteObject(background);
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, RGB(205, 210, 225));
         HFONT font = CreateFontW(15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
@@ -80,12 +89,15 @@ LRESULT CALLBACK MIDIPixelsView::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPAR
         const int rowH = (rc.bottom - top - 12) / 16;
         for (int ch = 0; ch < 16; ++ch) {
             const int y = top + ch * rowH;
-            wchar_t label[8]{}; wsprintfW(label, L"%02d", ch + 1);
+            wchar_t label[8]{};
+            wsprintfW(label, L"%02d", ch + 1);
             TextOutW(dc, 16, y + 1, label, 2);
             HPEN pen = CreatePen(PS_SOLID, 1, RGB(72, 75, 92));
             auto oldPen = SelectObject(dc, pen);
-            MoveToEx(dc, left, y + rowH / 2, nullptr); LineTo(dc, right, y + rowH / 2);
-            SelectObject(dc, oldPen); DeleteObject(pen);
+            MoveToEx(dc, left, y + rowH / 2, nullptr);
+            LineTo(dc, right, y + rowH / 2);
+            SelectObject(dc, oldPen);
+            DeleteObject(pen);
             for (int note = 0; note < 128; ++note) {
                 if (!MidipixelsVst::g_state.notes[ch][note].load()) continue;
                 const int x = left + (right - left) * note / 128;
@@ -97,14 +109,20 @@ LRESULT CALLBACK MIDIPixelsView::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPAR
                 };
                 RECT pixel{x, y + 2, x + 5, y + rowH - 2};
                 HBRUSH brush = CreateSolidBrush(colors[hue]);
-                FillRect(dc, &pixel, brush); DeleteObject(brush);
+                FillRect(dc, &pixel, brush);
+                DeleteObject(brush);
             }
         }
-        SelectObject(dc, old); DeleteObject(font);
+        SelectObject(dc, old);
+        DeleteObject(font);
         EndPaint(hwnd, &ps);
         return 0;
     }
-    if (msg == WM_TIMER) { InvalidateRect(hwnd, nullptr, FALSE); return 0; }\n    if (msg == WM_ERASEBKGND) return 1;
+    if (msg == WM_TIMER) {
+        InvalidateRect(hwnd, nullptr, FALSE);
+        return 0;
+    }
+    if (msg == WM_ERASEBKGND) return 1;
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 }

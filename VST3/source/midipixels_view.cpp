@@ -14,7 +14,7 @@ const wchar_t* kClassName = L"MIDIPIXELS_VST3_EDITOR";
 
 namespace Steinberg {
 MIDIPixelsView::MIDIPixelsView() : CPluginView() { setRect(ViewRect(0, 0, kWidth, kHeight)); }
-MIDIPixelsView::~MIDIPixelsView() { if (window_) DestroyWindow(window_); }
+MIDIPixelsView::~MIDIPixelsView() { if (window_) removed(); }
 
 ATOM MIDIPixelsView::RegisterWindowClass() {
     static ATOM atom = []() -> ATOM {
@@ -34,13 +34,39 @@ tresult PLUGIN_API MIDIPixelsView::isPlatformTypeSupported(FIDString type) {
 }
 
 tresult PLUGIN_API MIDIPixelsView::attached(void* parent, FIDString type) {
-    if (!parent || !isPlatformTypeSupported(type)) return kResultFalse;
-    RegisterWindowClass();
+    OutputDebugStringW(L"MIDIPIXELS: attached() entered.\n");
+    if (!parent || !isPlatformTypeSupported(type)) {
+        OutputDebugStringW(L"MIDIPIXELS: invalid parent or platform type.\n");
+        return kResultFalse;
+    }
+
+    // Let Steinberg's base class record the parent and attachment state.
+    if (CPluginView::attached(parent, type) != kResultOk) {
+        OutputDebugStringW(L"MIDIPIXELS: CPluginView::attached() failed.\n");
+        return kResultFalse;
+    }
+
+    if (!RegisterWindowClass()) {
+        OutputDebugStringW(L"MIDIPIXELS: RegisterWindowClass() failed.\n");
+        CPluginView::removed();
+        return kResultFalse;
+    }
+
     window_ = CreateWindowExW(0, kClassName, L"MIDIPIXELS", WS_CHILD | WS_VISIBLE,
         0, 0, kWidth, kHeight, static_cast<HWND>(parent), nullptr,
         GetModuleHandleW(nullptr), this);
-    if (window_) SetTimer(window_, 1, 33, nullptr);
-    return window_ ? kResultOk : kResultFalse;
+
+    if (!window_) {
+        wchar_t message[128]{};
+        wsprintfW(message, L"MIDIPIXELS: CreateWindowExW failed, error=%lu.\\n", GetLastError());
+        OutputDebugStringW(message);
+        CPluginView::removed();
+        return kResultFalse;
+    }
+
+    SetTimer(window_, 1, 33, nullptr);
+    OutputDebugStringW(L"MIDIPIXELS: child window created successfully.\\n");
+    return kResultOk;
 }
 
 tresult PLUGIN_API MIDIPixelsView::removed() {
@@ -49,7 +75,8 @@ tresult PLUGIN_API MIDIPixelsView::removed() {
         DestroyWindow(window_);
         window_ = nullptr;
     }
-    return kResultOk;
+    // Clear the parent/attachment state maintained by Steinberg's base class.
+    return CPluginView::removed();
 }
 
 tresult PLUGIN_API MIDIPixelsView::getSize(ViewRect* size) {
@@ -71,6 +98,11 @@ LRESULT CALLBACK MIDIPixelsView::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPAR
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(cs->lpCreateParams));
     }
     if (msg == WM_PAINT) {
+        static bool reportedFirstPaint = false;
+        if (!reportedFirstPaint) {
+            OutputDebugStringW(L"MIDIPIXELS: first WM_PAINT received.\\n");
+            reportedFirstPaint = true;
+        }
         PAINTSTRUCT ps{};
         HDC dc = BeginPaint(hwnd, &ps);
         RECT rc{};

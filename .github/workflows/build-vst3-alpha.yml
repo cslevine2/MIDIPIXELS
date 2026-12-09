@@ -34,7 +34,7 @@ jobs:
             Where-Object { $_.Name -eq "MIDIPIXELS_VST.vst3" } |
             Select-Object -First 1
           if (-not $found) { throw "Compiled VST3 bundle not found." }
-          $stage = "MIDIPIXELS_VST_vA0.02"
+          $stage = "MIDIPIXELS_VST_vA0.03"
           New-Item -ItemType Directory -Force -Path "$stage\datas\datas utilisateur", "$stage\datas\infos" | Out-Null
           Copy-Item $found.FullName "$stage\MIDIPIXELS.vst3" -Recurse
           Copy-Item "SETTINGS.INI" "$stage\datas\SETTINGS.INI"
@@ -52,12 +52,12 @@ jobs:
           Copy-Item $source $target -Recurse
           Write-Host "Installed to $target"
           '@ | Set-Content "$stage\INSTALL.ps1" -Encoding UTF8
-          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST vA0.02.ZIP" -Force
+          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST vA0.03.ZIP" -Force
 
       - name: Upload alpha ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MIDIPIXELS_VST_vA0.02
-          path: "MIDIPIXELS_VST vA0.02.ZIP"
+          name: MIDIPIXELS_VST_vA0.03
+          path: "MIDIPIXELS_VST vA0.03.ZIP"
           if-no-files-found: error
           retention-days: 30

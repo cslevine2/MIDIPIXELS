@@ -18,7 +18,7 @@ tresult PLUGIN_API MIDIPixelsProcessor::initialize(FUnknown* context) {
 
 tresult PLUGIN_API MIDIPixelsProcessor::process(ProcessData& data) {
     if (!data.inputEvents) return kResultOk;
-    const int32 count = data.inputEvents->get再EventCount();
+    const int32 count = data.inputEvents->getEventCount();
     for (int32 i = 0; i < count; ++i) {
         Event e{};
         if (data.inputEvents->getEvent(i, e) != kResultOk) continue;

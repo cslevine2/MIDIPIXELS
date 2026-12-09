@@ -12,11 +12,27 @@ MIDIPixelsProcessor::MIDIPixelsProcessor() { setControllerClass(kMIDIPixelsContr
 tresult PLUGIN_API MIDIPixelsProcessor::initialize(FUnknown* context) {
     tresult r = AudioEffect::initialize(context);
     if (r != kResultOk) return r;
-    addEventInput(STR16("MIDIPIXELS"), 1);
+
+    addEventInput(STR16("MIDIPIXELS MIDI In"), 1);
+    addAudioOutput(STR16("MIDIPIXELS Silent Output"), SpeakerArr::kStereo);
     return kResultOk;
 }
 
 tresult PLUGIN_API MIDIPixelsProcessor::process(ProcessData& data) {
+    if (data.numOutputs > 0 && data.outputs) {
+        for (int32 bus = 0; bus < data.numOutputs; ++bus) {
+            AudioBusBuffers& output = data.outputs[bus];
+            for (int32 channel = 0; channel < output.numChannels; ++channel) {
+                if (output.channelBuffers32 && output.channelBuffers32[channel])
+                    memset(output.channelBuffers32[channel], 0,
+                           sizeof(Sample32) * data.numSamples);
+                if (output.channelBuffers64 && output.channelBuffers64[channel])
+                    memset(output.channelBuffers64[channel], 0,
+                           sizeof(Sample64) * data.numSamples);
+            }
+        }
+    }
+
     if (!data.inputEvents) return kResultOk;
     const int32 count = data.inputEvents->getEventCount();
     for (int32 i = 0; i < count; ++i) {

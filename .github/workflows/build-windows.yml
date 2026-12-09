@@ -4,6 +4,17 @@ name: Build MIDI PIXEL (Windows)
 on:
   push:
     branches: [ main ]
+    paths:
+      - "SOURCE/**"
+      - "RESOURCES/**"
+      - "SETTINGS.INI"
+      - "MIDIOUT.INI"
+      - "GM-XG.XML"
+      - "MIDIPIXELS.TXT"
+      - "history.txt"
+      - "auteurs.txt"
+      - "auteurs.gif"
+      - ".github/workflows/build-windows.yml"
   workflow_dispatch:
 
 permissions:

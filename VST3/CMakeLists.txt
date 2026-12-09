@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(MIDIPIXELS_VST VERSION 0.1.0.1)
+project(MIDIPIXELS_VST VERSION 0.1.0.2)
 
 include(FetchContent)
 set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)

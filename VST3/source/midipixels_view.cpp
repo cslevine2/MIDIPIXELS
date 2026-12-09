@@ -12,7 +12,7 @@ const wchar_t* kClassName = L"MIDIPIXELS_VST3_EDITOR";
 }
 
 namespace Steinberg {
-MIDIPixelsView::MIDIPixelsView() : CPluginView(new ViewRect(0, 0, kWidth, kHeight)) {}
+MIDIPixelsView::MIDIPixelsView() : CPluginView() { setRect(ViewRect(0, 0, kWidth, kHeight)); }
 MIDIPixelsView::~MIDIPixelsView() { if (window_) DestroyWindow(window_); }
 
 ATOM MIDIPixelsView::RegisterWindowClass() {
@@ -38,11 +38,11 @@ tresult PLUGIN_API MIDIPixelsView::attached(void* parent, FIDString type) {
     window_ = CreateWindowExW(0, kClassName, L"MIDIPIXELS", WS_CHILD | WS_VISIBLE,
         0, 0, kWidth, kHeight, static_cast<HWND>(parent), nullptr,
         GetModuleHandleW(nullptr), this);
-    return window_ ? kResultOk : kResultFalse;
+    if (window_) SetTimer(window_, 1, 33, nullptr);\n    return window_ ? kResultOk : kResultFalse;
 }
 
 tresult PLUGIN_API MIDIPixelsView::removed() {
-    if (window_) { DestroyWindow(window_); window_ = nullptr; }
+    if (window_) { KillTimer(window_, 1); DestroyWindow(window_); window_ = nullptr; }
     return kResultOk;
 }
 
@@ -68,7 +68,7 @@ LRESULT CALLBACK MIDIPixelsView::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPAR
         PAINTSTRUCT ps{};
         HDC dc = BeginPaint(hwnd, &ps);
         RECT rc{}; GetClientRect(hwnd, &rc);
-        FillRect(dc, &rc, CreateSolidBrush(RGB(20, 20, 27)));
+        HBRUSH background = CreateSolidBrush(RGB(20, 20, 27));\n        FillRect(dc, &rc, background);\n        DeleteObject(background);
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, RGB(205, 210, 225));
         HFONT font = CreateFontW(15, 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE,
@@ -104,7 +104,7 @@ LRESULT CALLBACK MIDIPixelsView::WindowProc(HWND hwnd, UINT msg, WPARAM wp, LPAR
         EndPaint(hwnd, &ps);
         return 0;
     }
-    if (msg == WM_ERASEBKGND) return 1;
+    if (msg == WM_TIMER) { InvalidateRect(hwnd, nullptr, FALSE); return 0; }\n    if (msg == WM_ERASEBKGND) return 1;
     return DefWindowProcW(hwnd, msg, wp, lp);
 }
 }

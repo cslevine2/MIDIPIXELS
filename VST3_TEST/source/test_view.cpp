@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <filesystem>
 #include <string>
 
@@ -269,10 +270,24 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
                       DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
 
             RECT guideRect{kLeftMargin,rowY,area.right-kRightMargin,rowY+s.lineThickness};
-            const COLORREF lineColor = RGB(80,90,80);
+            const COLORREF lineColor = s.linesColor;
             HBRUSH guideBrush = CreateSolidBrush(lineColor);
             FillRect(dc,&guideRect,guideBrush);
             DeleteObject(guideBrush);
+
+            // Vertical pitch guides: C3 (MIDI 60) is highlighted separately.
+            for (int guideNote=s.firstNote; guideNote<=s.lastNote; ++guideNote) {
+                if (guideNote % 12 != 0) continue;
+                const int guideX = kLeftMargin +
+                    static_cast<int>(std::lround((guideNote-s.firstNote)*noteStep));
+                const COLORREF guideColor = (guideNote==60) ? s.middleCColor : s.octaveCColor;
+                HPEN pen = CreatePen(PS_SOLID,1,guideColor);
+                HGDIOBJ oldPen = SelectObject(dc,pen);
+                MoveToEx(dc,guideX,top-3,nullptr);
+                LineTo(dc,guideX,top+rowAreaHeight);
+                SelectObject(dc,oldPen);
+                DeleteObject(pen);
+            }
 
             const bool percussion = channel==9;
             const int pixelW = percussion?s.percussionPixelW:s.notePixelW;

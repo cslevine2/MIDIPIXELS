@@ -1,5 +1,6 @@
 #include "test_processor.h"
 #include "test_ids.h"
+#include "test_midi_state.h"
 #include "pluginterfaces/vst/ivstevents.h"
 #include <algorithm>
 
@@ -22,6 +23,30 @@ tresult PLUGIN_API TestProcessor::initialize(FUnknown* context) {
 }
 
 tresult PLUGIN_API TestProcessor::process(ProcessData& data) {
+    // Record incoming MIDI note events for the editor's test LED.
+    if (data.inputEvents) {
+        const int32 eventCount = data.inputEvents->getEventCount();
+        for (int32 i = 0; i < eventCount; ++i) {
+            Event event{};
+            if (data.inputEvents->getEvent(i, event) != kResultOk)
+                continue;
+
+            if (event.type == Event::kNoteOnEvent && event.noteOn.pitch >= 0 &&
+                event.noteOn.pitch < 128) {
+                const int note = event.noteOn.pitch;
+                if (event.noteOn.velocity > 0.0f) {
+                    g_midiNotes[note].store(true, std::memory_order_relaxed);
+                    g_lastMidiNote.store(note, std::memory_order_relaxed);
+                } else {
+                    g_midiNotes[note].store(false, std::memory_order_relaxed);
+                }
+            } else if (event.type == Event::kNoteOffEvent && event.noteOff.pitch >= 0 &&
+                       event.noteOff.pitch < 128) {
+                g_midiNotes[event.noteOff.pitch].store(false, std::memory_order_relaxed);
+            }
+        }
+    }
+
     // This is a silent instrument: clear every output sample.
     if (!data.outputs)
         return kResultOk;

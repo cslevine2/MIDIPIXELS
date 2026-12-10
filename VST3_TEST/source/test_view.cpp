@@ -189,7 +189,8 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd, UINT message, WPARAM wParam, LP
                     ? (percussion ? PercuSharpPixelShift : SharpPixelShift)
                     : 0;
                 const int x = kLeftMargin + static_cast<int>(std::lround(note * noteStep)) + sharpShift;
-                const int y = rowY + (LineThickness - pixelH) / 2;
+                // Pixels sit immediately ABOVE the support line; their bottom edge meets rowY.
+                const int y = rowY - pixelH;
 
                 RECT pixelRect{x, y, x + pixelW, y + pixelH};
                 HBRUSH pixelBrush = CreateSolidBrush(velocityColor(velocity));
@@ -201,7 +202,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd, UINT message, WPARAM wParam, LP
         RECT titleRect = area;
         titleRect.top = area.bottom - 34;
         titleRect.bottom = area.bottom - 10;
-        DrawTextW(dc, L"MIDIPIXELS  |  vA0.07", -1, &titleRect,
+        DrawTextW(dc, L"MIDIPIXELS  |  vA0.08", -1, &titleRect,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
         EndPaint(hwnd, &paint);

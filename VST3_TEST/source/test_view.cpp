@@ -1,8 +1,9 @@
 #include "test_view.h"
 #include "test_midi_state.h"
 #include <algorithm>
+#include <array>
 #include <cmath>
-#include <cstring>
+#include <filesystem>
 #include <string>
 
 using namespace Steinberg;
@@ -10,24 +11,134 @@ using namespace Steinberg;
 namespace {
 constexpr int kEditorWidth = 640;
 constexpr int kEditorHeight = 360;
-constexpr wchar_t kWindowClass[] = L"MIDIPIXEL_TEST_VST3_WINDOW";
+constexpr wchar_t kWindowClass[] = L"MIDIPIXELS_VST_WINDOW";
 constexpr UINT_PTR kRefreshTimer = 1;
-
-// Requested MIDIPIXELS channel-mode geometry.
-constexpr int LineThickness = 5;
-constexpr int InterlinesH = 13;
-constexpr int NotePixelW = 6;
-constexpr int NotePixelH = 6;
-constexpr int SharpPixelShift = 1;
-constexpr int PercuPixelW = 3;
-constexpr int PercuPixelH = 6;
-constexpr int PercuSharpPixelShift = 0;
-constexpr float VelocityMinimumPercent = 20.0f;
-constexpr float VelocityCurve = 2.0f;
-constexpr int kRowPitch = LineThickness + InterlinesH;
 constexpr int kLeftMargin = 42;
 constexpr int kRightMargin = 12;
-constexpr int kTopMargin = 18;
+
+struct Settings {
+    COLORREF background = RGB(20, 20, 30);
+    std::array<COLORREF, 12> noteColors = {
+        RGB(220,220,170), RGB(200,200,170), RGB(174,174,174), RGB(164,165,176),
+        RGB(255,121,121), RGB(220,220,240), RGB(213,213,247), RGB(140,140,210),
+        RGB(170,170,200), RGB(160,210,160), RGB(123,128,106), RGB(160,142,131)
+    };
+    COLORREF percussionColor = RGB(255,255,255);
+    int notePixelW = 6, notePixelH = 6, sharpPixelShift = 1;
+    int percussionPixelW = 3, percussionPixelH = 6, percussionSharpPixelShift = 0;
+    float velocityMinimum = 20.0f, velocityCurve = 2.0f;
+    int displayRowY = 30, firstNote = 21, lastNote = 108, lineThickness = 5;
+    COLORREF linesColor = RGB(80,90,80);
+    COLORREF middleCColor = RGB(110,120,110);
+    COLORREF octaveCColor = RGB(70,80,70);
+    COLORREF midiControlsColor = RGB(70,70,70);
+    COLORREF panCenterColor = RGB(80,80,80);
+    int instrumentFontSize = 12, appNameFontSize = 20;
+    COLORREF instrumentFontColor = RGB(200,200,200);
+    COLORREF appNameColor = RGB(10,10,10);
+};
+
+std::wstring moduleSettingsPath() {
+    HMODULE module = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS |
+                            GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&moduleSettingsPath), &module))
+        return {};
+    wchar_t moduleFile[MAX_PATH]{};
+    const DWORD length = GetModuleFileNameW(module, moduleFile, MAX_PATH);
+    if (!length || length >= MAX_PATH)
+        return {};
+    const std::filesystem::path modulePath(moduleFile);
+    const auto contents = modulePath.parent_path().parent_path();
+    return (contents / L"SETTINGS_VST.INI").wstring();
+}
+
+std::wstring iniValue(const std::wstring& path, const wchar_t* section,
+                      const wchar_t* key, const wchar_t* fallback) {
+    wchar_t value[256]{};
+    GetPrivateProfileStringW(section, key, fallback, value,
+                             static_cast<DWORD>(std::size(value)), path.c_str());
+    return value;
+}
+
+int iniInt(const std::wstring& path, const wchar_t* section,
+           const wchar_t* key, int fallback) {
+    const auto value = iniValue(path, section, key, L"");
+    if (value.empty()) return fallback;
+    wchar_t* end = nullptr;
+    const long parsed = wcstol(value.c_str(), &end, 10);
+    return end == value.c_str() ? fallback : static_cast<int>(parsed);
+}
+
+float iniFloat(const std::wstring& path, const wchar_t* section,
+               const wchar_t* key, float fallback) {
+    const auto value = iniValue(path, section, key, L"");
+    if (value.empty()) return fallback;
+    wchar_t* end = nullptr;
+    const float parsed = wcstof(value.c_str(), &end);
+    return end == value.c_str() ? fallback : parsed;
+}
+
+COLORREF iniColor(const std::wstring& path, const wchar_t* section,
+                  const wchar_t* key, COLORREF fallback) {
+    const auto value = iniValue(path, section, key, L"");
+    if (value.empty()) return fallback;
+    int r=0, g=0, b=0;
+    if (swscanf_s(value.c_str(), L" %d , %d , %d", &r, &g, &b) != 3)
+        return fallback;
+    return RGB(std::clamp(r,0,255), std::clamp(g,0,255), std::clamp(b,0,255));
+}
+
+void iniPair(const std::wstring& path, const wchar_t* section, const wchar_t* key,
+             int& first, int& second) {
+    const auto value = iniValue(path, section, key, L"");
+    int a=0, b=0;
+    if (swscanf_s(value.c_str(), L" %d , %d", &a, &b) == 2) {
+        first = std::clamp(a, 1, 64);
+        second = std::clamp(b, 1, 64);
+    }
+}
+
+Settings loadSettings() {
+    Settings s;
+    const auto path = moduleSettingsPath();
+    if (path.empty() || GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return s;
+
+    s.background = iniColor(path,L"Interface",L"Background",s.background);
+    const wchar_t* noteKeys[12] = {L"Notecol_C",L"Notecol_C_SHARP",L"Notecol_D",
+        L"Notecol_D_SHARP",L"Notecol_E",L"Notecol_F",L"Notecol_F_SHARP",
+        L"Notecol_G",L"Notecol_G_SHARP",L"Notecol_A",L"Notecol_A_SHARP",L"Notecol_B"};
+    for (int i=0;i<12;++i)
+        s.noteColors[i] = iniColor(path,L"Notes",noteKeys[i],s.noteColors[i]);
+    s.percussionColor = iniColor(path,L"Notes",L"PercussionColor",s.percussionColor);
+    iniPair(path,L"Notes",L"NotePixelWH",s.notePixelW,s.notePixelH);
+    iniPair(path,L"Notes",L"PercuPixelWH",s.percussionPixelW,s.percussionPixelH);
+    s.sharpPixelShift = iniInt(path,L"Notes",L"SharpPixelShift",s.sharpPixelShift);
+    s.percussionSharpPixelShift = iniInt(path,L"Notes",L"PercuSharpPixelShift",s.percussionSharpPixelShift);
+    s.velocityMinimum = std::clamp(iniFloat(path,L"Notes",L"VelocityMinimumPercent",s.velocityMinimum),0.0f,100.0f);
+    s.velocityCurve = std::clamp(iniFloat(path,L"Notes",L"VelocityCurve",s.velocityCurve),0.01f,8.0f);
+    s.displayRowY = std::max(0,iniInt(path,L"Display",L"DisplayRowY",s.displayRowY));
+    s.firstNote = std::clamp(iniInt(path,L"Display",L"FirstNote",s.firstNote),0,127);
+    s.lastNote = std::clamp(iniInt(path,L"Display",L"LastNote",s.lastNote),0,127);
+    if (s.lastNote < s.firstNote) std::swap(s.firstNote,s.lastNote);
+    s.lineThickness = std::clamp(iniInt(path,L"Display",L"LineThickness",s.lineThickness),1,8);
+    s.linesColor = iniColor(path,L"Display",L"LinesColor",s.linesColor);
+    s.middleCColor = iniColor(path,L"Display",L"LinesMiddleC3color",s.middleCColor);
+    s.octaveCColor = iniColor(path,L"Display",L"LinesCOctavesCcolor",s.octaveCColor);
+    s.midiControlsColor = iniColor(path,L"Display",L"MidiLinearControlsColor",s.midiControlsColor);
+    s.panCenterColor = iniColor(path,L"Display",L"verticalPanCenterLine",s.panCenterColor);
+    s.instrumentFontColor = iniColor(path,L"Display",L"InstrumentFontColor",s.instrumentFontColor);
+    s.instrumentFontSize = std::clamp(iniInt(path,L"Display",L"InstrumentFontSize",s.instrumentFontSize),6,48);
+    s.appNameFontSize = std::clamp(iniInt(path,L"FooterText",L"AppNameFontSize",s.appNameFontSize),6,48);
+    s.appNameColor = iniColor(path,L"FooterText",L"AppNameColor",s.appNameColor);
+    return s;
+}
+
+const Settings& settings() {
+    static const Settings value = loadSettings();
+    return value;
+}
 
 bool isSharp(int note) {
     const int pitchClass = note % 12;
@@ -35,14 +146,21 @@ bool isSharp(int note) {
            pitchClass == 8 || pitchClass == 10;
 }
 
-COLORREF velocityColor(float velocity) {
-    const float minimum = VelocityMinimumPercent / 100.0f;
-    const float normalized = std::clamp(velocity, minimum, 1.0f);
-    const float shaped = std::pow(normalized, VelocityCurve);
-    const int green = static_cast<int>(70.0f + 180.0f * shaped);
-    const int red = static_cast<int>(18.0f + 35.0f * shaped);
-    const int blue = static_cast<int>(35.0f + 65.0f * shaped);
-    return RGB(red, green, blue);
+COLORREF scaleColor(COLORREF color, float brightness) {
+    const int r = static_cast<int>(GetRValue(color) * brightness);
+    const int g = static_cast<int>(GetGValue(color) * brightness);
+    const int b = static_cast<int>(GetBValue(color) * brightness);
+    return RGB(r,g,b);
+}
+
+COLORREF noteColor(int note, float velocity, bool percussion) {
+    const auto& s = settings();
+    if (percussion) return s.percussionColor;
+    const float v = std::clamp(velocity,0.0f,1.0f);
+    const float curve = std::pow(v,s.velocityCurve);
+    const float minimum = s.velocityMinimum / 100.0f;
+    const float brightness = minimum + (1.0f-minimum)*curve;
+    return scaleColor(s.noteColors[note % 12],brightness);
 }
 }
 
@@ -76,35 +194,28 @@ tresult PLUGIN_API TestView::isPlatformTypeSupported(FIDString type) {
 tresult PLUGIN_API TestView::attached(void* parent, FIDString type) {
     if (!parent || isPlatformTypeSupported(type) != kResultTrue)
         return kResultFalse;
-
     if (CPluginView::attached(parent, type) != kResultOk)
         return kResultFalse;
-
     if (!registerWindowClass()) {
         CPluginView::removed();
         return kResultFalse;
     }
 
-    window_ = CreateWindowExW(
-        0, kWindowClass, L"MIDIPIXEL test VST3",
-        WS_CHILD | WS_VISIBLE,
-        0, 0, kEditorWidth, kEditorHeight,
-        static_cast<HWND>(parent), nullptr,
-        GetModuleHandleW(nullptr), this);
-
+    window_ = CreateWindowExW(0,kWindowClass,L"MIDIPIXELS_VST",
+        WS_CHILD | WS_VISIBLE,0,0,kEditorWidth,kEditorHeight,
+        static_cast<HWND>(parent),nullptr,GetModuleHandleW(nullptr),this);
     if (!window_) {
         CPluginView::removed();
         return kResultFalse;
     }
-
-    SetTimer(window_, kRefreshTimer, 30, nullptr);
-    InvalidateRect(window_, nullptr, TRUE);
+    SetTimer(window_,kRefreshTimer,30,nullptr);
+    InvalidateRect(window_,nullptr,TRUE);
     return kResultOk;
 }
 
 tresult PLUGIN_API TestView::removed() {
     if (window_) {
-        KillTimer(window_, kRefreshTimer);
+        KillTimer(window_,kRefreshTimer);
         DestroyWindow(window_);
         window_ = nullptr;
     }
@@ -112,96 +223,89 @@ tresult PLUGIN_API TestView::removed() {
 }
 
 tresult PLUGIN_API TestView::getSize(ViewRect* size) {
-    if (!size)
-        return kResultFalse;
-    *size = ViewRect(0, 0, kEditorWidth, kEditorHeight);
+    if (!size) return kResultFalse;
+    *size = ViewRect(0,0,kEditorWidth,kEditorHeight);
     return kResultOk;
 }
 
 tresult PLUGIN_API TestView::onSize(ViewRect* size) {
-    if (!size || !window_)
-        return kResultFalse;
-    SetWindowPos(window_, nullptr, 0, 0, size->getWidth(), size->getHeight(),
+    if (!size || !window_) return kResultFalse;
+    SetWindowPos(window_,nullptr,0,0,size->getWidth(),size->getHeight(),
                  SWP_NOZORDER | SWP_NOACTIVATE);
     return kResultOk;
 }
 
-LRESULT CALLBACK TestView::windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam) {
+LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARAM lParam) {
     if (message == WM_TIMER && wParam == kRefreshTimer) {
-        InvalidateRect(hwnd, nullptr, FALSE);
+        InvalidateRect(hwnd,nullptr,FALSE);
         return 0;
     }
-
     if (message == WM_PAINT) {
         PAINTSTRUCT paint{};
-        HDC dc = BeginPaint(hwnd, &paint);
-
+        HDC dc = BeginPaint(hwnd,&paint);
         RECT area{};
-        GetClientRect(hwnd, &area);
-        HBRUSH background = CreateSolidBrush(RGB(50, 50, 50));
-        FillRect(dc, &area, background);
+        GetClientRect(hwnd,&area);
+        const auto& s = settings();
+        HBRUSH background = CreateSolidBrush(s.background);
+        FillRect(dc,&area,background);
         DeleteObject(background);
 
-        SetBkMode(dc, TRANSPARENT);
-        SetTextColor(dc, RGB(225, 225, 225));
+        SetBkMode(dc,TRANSPARENT);
+        SetTextColor(dc,s.instrumentFontColor);
+        const int availableWidth = std::max(1,area.right-kLeftMargin-kRightMargin);
+        const int visibleNotes = s.lastNote-s.firstNote+1;
+        const double noteStep = static_cast<double>(availableWidth)/visibleNotes;
+        const int interlines = 13;
+        const int rowPitch = s.lineThickness+interlines;
+        const int rowAreaHeight = 16*rowPitch;
+        const int calculatedTop = (area.bottom-rowAreaHeight-38)/2;
+        const int top = std::max(s.displayRowY,calculatedTop);
 
-        const int rawAvailableWidth = area.right - kLeftMargin - kRightMargin;
-        const int availableWidth = rawAvailableWidth > 1 ? rawAvailableWidth : 1;
-        const double noteStep = static_cast<double>(availableWidth) / 128.0;
-        const int rowAreaHeight = 16 * kRowPitch;
-        const int calculatedTop = (area.bottom - rowAreaHeight - 38) / 2;
-        const int top = calculatedTop > kTopMargin ? calculatedTop : kTopMargin;
+        // Display order follows the Windows MIDIPIXELS player: channel 1 at bottom, 16 at top.
+        for (int channel=0;channel<16;++channel) {
+            const int rowY = top+(15-channel)*rowPitch;
+            RECT labelRect{kLeftMargin-34,rowY-5,kLeftMargin-8,rowY+s.lineThickness+5};
+            DrawTextW(dc,std::to_wstring(channel+1).c_str(),-1,&labelRect,
+                      DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
 
-        // All 16 channel rows are always visible, numbered 1 through 16.
-        for (int channel = 0; channel < 16; ++channel) {
-            const int rowY = top + channel * kRowPitch;
-            RECT labelRect{kLeftMargin - 34, rowY - 5, kLeftMargin - 8, rowY + LineThickness + 5};
-            DrawTextW(dc, std::to_wstring(channel + 1).c_str(), -1, &labelRect,
-                      DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-
-            RECT guideRect{kLeftMargin, rowY, area.right - kRightMargin, rowY + LineThickness};
-            HBRUSH guideBrush = CreateSolidBrush(RGB(72, 76, 78));
-            FillRect(dc, &guideRect, guideBrush);
+            RECT guideRect{kLeftMargin,rowY,area.right-kRightMargin,rowY+s.lineThickness};
+            const COLORREF lineColor = RGB(80,90,80);
+            HBRUSH guideBrush = CreateSolidBrush(lineColor);
+            FillRect(dc,&guideRect,guideBrush);
             DeleteObject(guideBrush);
 
-            // Channel 10 (index 9) is the percussion channel.
-            const bool percussion = (channel == 9);
-            const int pixelW = percussion ? PercuPixelW : NotePixelW;
-            const int pixelH = percussion ? PercuPixelH : NotePixelH;
-
-            for (int note = 0; note < 128; ++note) {
-                const float velocity =
-                    g_channelNotes[channel][note].load(std::memory_order_relaxed);
-                if (velocity <= 0.0f)
-                    continue;
-
+            const bool percussion = channel==9;
+            const int pixelW = percussion?s.percussionPixelW:s.notePixelW;
+            const int pixelH = percussion?s.percussionPixelH:s.notePixelH;
+            for (int note=s.firstNote;note<=s.lastNote;++note) {
+                const float velocity = g_channelNotes[channel][note].load(std::memory_order_relaxed);
+                if (velocity<=0.0f) continue;
                 const int sharpShift = isSharp(note)
-                    ? (percussion ? PercuSharpPixelShift : SharpPixelShift)
-                    : 0;
-                const int x = kLeftMargin + static_cast<int>(std::lround(note * noteStep)) + sharpShift;
-                // Pixels sit immediately ABOVE the support line; their bottom edge meets rowY.
-                const int y = rowY - pixelH;
-
-                RECT pixelRect{x, y, x + pixelW, y + pixelH};
-                HBRUSH pixelBrush = CreateSolidBrush(velocityColor(velocity));
-                FillRect(dc, &pixelRect, pixelBrush);
+                    ? (percussion?s.percussionSharpPixelShift:s.sharpPixelShift):0;
+                const int x = kLeftMargin+static_cast<int>(std::lround((note-s.firstNote)*noteStep))+sharpShift;
+                const int y = rowY-pixelH;
+                RECT pixelRect{x,y,x+pixelW,y+pixelH};
+                HBRUSH pixelBrush = CreateSolidBrush(noteColor(note,velocity,percussion));
+                FillRect(dc,&pixelRect,pixelBrush);
                 DeleteObject(pixelBrush);
             }
         }
 
-        RECT titleRect = area;
-        titleRect.top = area.bottom - 34;
-        titleRect.bottom = area.bottom - 10;
-        DrawTextW(dc, L"MIDIPIXELS  |  vA0.08", -1, &titleRect,
-                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        RECT titleRect=area;
+        titleRect.top=area.bottom-34;
+        titleRect.bottom=area.bottom-10;
+        SetTextColor(dc,s.appNameColor);
+        HFONT footerFont=CreateFontW(s.appNameFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,
+            DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
+            DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
+        HGDIOBJ oldFont=SelectObject(dc,footerFont);
+        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.01",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        SelectObject(dc,oldFont);
+        DeleteObject(footerFont);
 
-        EndPaint(hwnd, &paint);
+        EndPaint(hwnd,&paint);
         return 0;
     }
-
-    if (message == WM_ERASEBKGND)
-        return 1;
-
-    return DefWindowProcW(hwnd, message, wParam, lParam);
-}
+    if (message==WM_ERASEBKGND) return 1;
+    return DefWindowProcW(hwnd,message,wParam,lParam);
 }

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(MIDIPIXEL_TEST_VST VERSION 0.1.0.8)
+project(MIDIPIXELS_VST VERSION 0.1.0)
 
 include(FetchContent)
 set(SMTG_ENABLE_VST3_PLUGIN_EXAMPLES OFF CACHE BOOL "" FORCE)
@@ -13,7 +13,7 @@ FetchContent_Declare(vst3sdk
 FetchContent_MakeAvailable(vst3sdk)
 smtg_enable_vst3_sdk()
 
-smtg_add_vst3plugin(MIDIPIXEL_TEST_VST
+smtg_add_vst3plugin(MIDIPIXELS_VST
   source/test_ids.h
   source/test_processor.h
   source/test_processor.cpp
@@ -24,5 +24,5 @@ smtg_add_vst3plugin(MIDIPIXEL_TEST_VST
   source/test_entry.cpp
   source/test_midi_state.h
 )
-target_link_libraries(MIDIPIXEL_TEST_VST PRIVATE sdk)
-smtg_target_configure_version_file(MIDIPIXEL_TEST_VST)
+target_link_libraries(MIDIPIXELS_VST PRIVATE sdk)
+smtg_target_configure_version_file(MIDIPIXELS_VST)

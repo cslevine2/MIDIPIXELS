@@ -145,10 +145,12 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd, UINT message, WPARAM wParam, LP
         SetBkMode(dc, TRANSPARENT);
         SetTextColor(dc, RGB(225, 225, 225));
 
-        const int availableWidth = std::max(1, area.right - kLeftMargin - kRightMargin);
+        const int rawAvailableWidth = area.right - kLeftMargin - kRightMargin;
+        const int availableWidth = rawAvailableWidth > 1 ? rawAvailableWidth : 1;
         const double noteStep = static_cast<double>(availableWidth) / 128.0;
         const int rowAreaHeight = 16 * kRowPitch;
-        const int top = std::max(kTopMargin, (area.bottom - rowAreaHeight - 38) / 2);
+        const int calculatedTop = (area.bottom - rowAreaHeight - 38) / 2;
+        const int top = calculatedTop > kTopMargin ? calculatedTop : kTopMargin;
 
         // All 16 channel rows are always visible, numbered 1 through 16.
         for (int channel = 0; channel < 16; ++channel) {

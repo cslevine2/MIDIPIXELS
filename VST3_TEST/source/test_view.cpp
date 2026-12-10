@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cwchar>
+#include <iterator>
 #include <cstring>
 #include <filesystem>
 #include <string>

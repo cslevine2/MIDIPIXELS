@@ -1,4 +1,4 @@
-name: Build MIDIPIXEL Test VST3
+name: Build MIDIPIXELS_VST v0.01
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   contents: read
 
 jobs:
-  build-test-vst3:
+  build-vst3:
     runs-on: windows-latest
     steps:
       - name: Checkout repository
@@ -19,43 +19,44 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Configure test VST3
+      - name: Configure VST3
         shell: pwsh
-        run: cmake -S VST3_TEST -B build-vst3-test -A x64 -DSMTG_CREATE_PLUGIN_LINK=0
+        run: cmake -S VST3_TEST -B build-vst3 -A x64 -DSMTG_CREATE_PLUGIN_LINK=0
 
-      - name: Compile test VST3
+      - name: Compile VST3
         shell: pwsh
-        run: cmake --build build-vst3-test --config Release --parallel
+        run: cmake --build build-vst3 --config Release --parallel
 
-      - name: Assemble test ZIP
+      - name: Assemble ZIP
         shell: pwsh
         run: |
-          $found = Get-ChildItem "build-vst3-test" -Recurse -Directory -Filter "*.vst3" |
-            Where-Object { $_.Name -eq "MIDIPIXEL_TEST_VST.vst3" } |
+          $found = Get-ChildItem "build-vst3" -Recurse -Directory -Filter "*.vst3" |
+            Where-Object { $_.Name -eq "MIDIPIXELS_VST.vst3" } |
             Select-Object -First 1
-          if (-not $found) { throw "Compiled test VST3 bundle not found." }
+          if (-not $found) { throw "Compiled MIDIPIXELS_VST bundle not found." }
 
-          $stage = "MIDIPIXEL_TEST_VST_vA0.08"
+          $stage = "MIDIPIXELS_VST_v0.01"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item $found.FullName "$stage\MIDIPIXEL_TEST_VST.vst3" -Recurse
+          Copy-Item $found.FullName "$stage\MIDIPIXELS_VST.vst3" -Recurse
+          Copy-Item "VST3_TEST/SETTINGS_VST.INI" "$stage\MIDIPIXELS_VST.vst3\Contents\SETTINGS_VST.INI"
 
           @'
           $ErrorActionPreference = "Stop"
-          $source = Join-Path $PSScriptRoot "MIDIPIXEL_TEST_VST.vst3"
-          $target = Join-Path $env:CommonProgramFiles "VST3\MIDIPIXEL_TEST_VST.vst3"
-          if (-not (Test-Path $source)) { throw "MIDIPIXEL_TEST_VST.vst3 is missing." }
+          $source = Join-Path $PSScriptRoot "MIDIPIXELS_VST.vst3"
+          $target = Join-Path $env:CommonProgramFiles "VST3\MIDIPIXELS_VST.vst3"
+          if (-not (Test-Path $source)) { throw "MIDIPIXELS_VST.vst3 is missing." }
           New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
           if (Test-Path $target) { Remove-Item $target -Recurse -Force }
           Copy-Item $source $target -Recurse
           Write-Host "Installed to $target"
           '@ | Set-Content "$stage\INSTALL.ps1" -Encoding UTF8
 
-          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXEL_TEST_VST_vA0.08.zip" -Force
+          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST_v0.01.zip" -Force
 
-      - name: Upload test ZIP
+      - name: Upload ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MIDIPIXEL_TEST_VST_vA0.08
-          path: "MIDIPIXEL_TEST_VST_vA0.08.zip"
+          name: MIDIPIXELS_VST_v0.01
+          path: "MIDIPIXELS_VST_v0.01.zip"
           if-no-files-found: error
           retention-days: 30

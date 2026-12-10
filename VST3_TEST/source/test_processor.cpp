@@ -2,6 +2,7 @@
 #include "test_ids.h"
 #include "test_midi_state.h"
 #include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstmidicontrollers.h"
 #include <algorithm>
 
 using namespace Steinberg;
@@ -23,7 +24,6 @@ tresult PLUGIN_API TestProcessor::initialize(FUnknown* context) {
 }
 
 tresult PLUGIN_API TestProcessor::process(ProcessData& data) {
-    // Record incoming MIDI note events for the editor's test LED.
     if (data.inputEvents) {
         const int32 eventCount = data.inputEvents->getEventCount();
         for (int32 i = 0; i < eventCount; ++i) {
@@ -31,23 +31,32 @@ tresult PLUGIN_API TestProcessor::process(ProcessData& data) {
             if (data.inputEvents->getEvent(i, event) != kResultOk)
                 continue;
 
-            if (event.type == Event::kNoteOnEvent && event.noteOn.pitch >= 0 &&
-                event.noteOn.pitch < 128) {
+            if (event.type == Event::kNoteOnEvent) {
+                const int channel = event.noteOn.channel;
                 const int note = event.noteOn.pitch;
-                if (event.noteOn.velocity > 0.0f) {
-                    g_midiNotes[note].store(true, std::memory_order_relaxed);
-                    g_lastMidiNote.store(note, std::memory_order_relaxed);
-                } else {
-                    g_midiNotes[note].store(false, std::memory_order_relaxed);
+                if (channel >= 0 && channel < 16 && note >= 0 && note < 128) {
+                    const float velocity = event.noteOn.velocity;
+                    g_channelNotes[channel][note].store(
+                        velocity > 0.0f ? velocity : 0.0f, std::memory_order_relaxed);
                 }
-            } else if (event.type == Event::kNoteOffEvent && event.noteOff.pitch >= 0 &&
-                       event.noteOff.pitch < 128) {
-                g_midiNotes[event.noteOff.pitch].store(false, std::memory_order_relaxed);
+            } else if (event.type == Event::kNoteOffEvent) {
+                const int channel = event.noteOff.channel;
+                const int note = event.noteOff.pitch;
+                if (channel >= 0 && channel < 16 && note >= 0 && note < 128)
+                    g_channelNotes[channel][note].store(0.0f, std::memory_order_relaxed);
+            } else if (event.type == Event::kLegacyMIDICCOutEvent) {
+                const int channel = event.midiCCOut.channel;
+                const int controller = event.midiCCOut.controlNumber;
+                if (channel >= 0 && channel < 16 &&
+                    (controller == 120 || controller == 123)) {
+                    for (auto& note : g_channelNotes[channel])
+                        note.store(0.0f, std::memory_order_relaxed);
+                }
             }
         }
     }
 
-    // This is a silent instrument: clear every output sample.
+    // Silent stereo output: the plugin is a MIDI monitor, not a sound generator.
     if (!data.outputs)
         return kResultOk;
 

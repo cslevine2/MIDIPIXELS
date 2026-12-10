@@ -3,6 +3,6 @@
 #include <atomic>
 
 namespace Steinberg {
-inline std::array<std::atomic<bool>, 128> g_midiNotes{};
-inline std::atomic<int> g_lastMidiNote{-1};
+// MIDI channel (0..15), then note number (0..127).
+inline std::array<std::array<std::atomic<float>, 128>, 16> g_channelNotes{};
 }

@@ -255,7 +255,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
 
         SetBkMode(dc,TRANSPARENT);
         SetTextColor(dc,s.instrumentFontColor);
-        const int availableWidth = (std::max)(1,area.right-kLeftMargin-kRightMargin);
+        const int availableWidth = (std::max)(1,static_cast<int>(area.right-kLeftMargin-kRightMargin));
         const int visibleNotes = s.lastNote-s.firstNote+1;
         const double noteStep = static_cast<double>(availableWidth)/visibleNotes;
         const int interlines = 13;

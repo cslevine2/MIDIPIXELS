@@ -325,3 +325,5 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
     if (message==WM_ERASEBKGND) return 1;
     return DefWindowProcW(hwnd,message,wParam,lParam);
 }
+
+} // namespace Steinberg

@@ -18,7 +18,8 @@ tresult PLUGIN_API TestProcessor::initialize(FUnknown* context) {
     if (result != kResultOk)
         return result;
 
-    addEventInput(STR16("MIDI In"), 1);
+    // One VST3 event bus carrying all 16 MIDI channels (channel indices 0..15).
+    addEventInput(STR16("MIDI In"), 16);
     addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
     return kResultOk;
 }

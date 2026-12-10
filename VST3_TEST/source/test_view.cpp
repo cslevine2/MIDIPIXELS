@@ -121,7 +121,7 @@ Settings loadSettings() {
     s.percussionSharpPixelShift = iniInt(path,L"Notes",L"PercuSharpPixelShift",s.percussionSharpPixelShift);
     s.velocityMinimum = std::clamp(iniFloat(path,L"Notes",L"VelocityMinimumPercent",s.velocityMinimum),0.0f,100.0f);
     s.velocityCurve = std::clamp(iniFloat(path,L"Notes",L"VelocityCurve",s.velocityCurve),0.01f,8.0f);
-    s.displayRowY = std::max(0,iniInt(path,L"Display",L"DisplayRowY",s.displayRowY));
+    s.displayRowY = (std::max)(0,iniInt(path,L"Display",L"DisplayRowY",s.displayRowY));
     s.firstNote = std::clamp(iniInt(path,L"Display",L"FirstNote",s.firstNote),0,127);
     s.lastNote = std::clamp(iniInt(path,L"Display",L"LastNote",s.lastNote),0,127);
     if (s.lastNote < s.firstNote) std::swap(s.firstNote,s.lastNote);
@@ -255,7 +255,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
 
         SetBkMode(dc,TRANSPARENT);
         SetTextColor(dc,s.instrumentFontColor);
-        const int availableWidth = std::max(1,area.right-kLeftMargin-kRightMargin);
+        const int availableWidth = (std::max)(1,area.right-kLeftMargin-kRightMargin);
         const int visibleNotes = s.lastNote-s.firstNote+1;
         const double noteStep = static_cast<double>(availableWidth)/visibleNotes;
         const int interlines = 13;

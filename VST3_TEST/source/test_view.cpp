@@ -152,6 +152,16 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd, UINT message, WPARAM wParam, LP
         const int calculatedTop = (area.bottom - rowAreaHeight - 38) / 2;
         const int top = calculatedTop > kTopMargin ? calculatedTop : kTopMargin;
 
+        const int lastChannel = g_lastMidiChannel.load(std::memory_order_relaxed);
+        const int lastNote = g_lastMidiNote.load(std::memory_order_relaxed);
+        std::wstring status = L"MIDI IN : WAITING";
+        if (lastChannel >= 0 && lastChannel < 16) {
+            status = L"MIDI IN : CH " + std::to_wstring(lastChannel + 1);
+            if (lastNote >= 0) status += L"  |  NOTE " + std::to_wstring(lastNote);
+        }
+        RECT statusRect{0, 4, area.right, 25};
+        DrawTextW(dc, status.c_str(), -1, &statusRect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+
         // All 16 channel rows are always visible, numbered 1 through 16.
         for (int channel = 0; channel < 16; ++channel) {
             const int rowY = top + channel * kRowPitch;
@@ -172,7 +182,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd, UINT message, WPARAM wParam, LP
             for (int note = 0; note < 128; ++note) {
                 const float velocity =
                     g_channelNotes[channel][note].load(std::memory_order_relaxed);
-                if (velocity < VelocityMinimumPercent / 100.0f)
+                if (velocity <= 0.0f)
                     continue;
 
                 const int sharpShift = isSharp(note)
@@ -191,7 +201,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd, UINT message, WPARAM wParam, LP
         RECT titleRect = area;
         titleRect.top = area.bottom - 34;
         titleRect.bottom = area.bottom - 10;
-        DrawTextW(dc, L"MIDIPIXELS  |  vA0.06", -1, &titleRect,
+        DrawTextW(dc, L"MIDIPIXELS  |  vA0.07", -1, &titleRect,
                   DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 
         EndPaint(hwnd, &paint);

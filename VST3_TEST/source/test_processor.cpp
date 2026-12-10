@@ -18,7 +18,8 @@ tresult PLUGIN_API TestProcessor::initialize(FUnknown* context) {
     if (result != kResultOk)
         return result;
 
-    addEventInput(STR16("MIDI In"), 1);
+    // One VST3 event bus carrying all 16 MIDI channels (channel indices 0..15).
+    addEventInput(STR16("MIDI In"), 16);
     addAudioOutput(STR16("Stereo Out"), SpeakerArr::kStereo);
     return kResultOk;
 }
@@ -38,12 +39,17 @@ tresult PLUGIN_API TestProcessor::process(ProcessData& data) {
                     const float velocity = event.noteOn.velocity;
                     g_channelNotes[channel][note].store(
                         velocity > 0.0f ? velocity : 0.0f, std::memory_order_relaxed);
+                    g_lastMidiChannel.store(channel, std::memory_order_relaxed);
+                    g_lastMidiNote.store(note, std::memory_order_relaxed);
                 }
             } else if (event.type == Event::kNoteOffEvent) {
                 const int channel = event.noteOff.channel;
                 const int note = event.noteOff.pitch;
-                if (channel >= 0 && channel < 16 && note >= 0 && note < 128)
+                if (channel >= 0 && channel < 16 && note >= 0 && note < 128) {
                     g_channelNotes[channel][note].store(0.0f, std::memory_order_relaxed);
+                    g_lastMidiChannel.store(channel, std::memory_order_relaxed);
+                    g_lastMidiNote.store(note, std::memory_order_relaxed);
+                }
             } else if (event.type == Event::kLegacyMIDICCOutEvent) {
                 const int channel = event.midiCCOut.channel;
                 const int controller = event.midiCCOut.controlNumber;
@@ -51,6 +57,8 @@ tresult PLUGIN_API TestProcessor::process(ProcessData& data) {
                     (controller == 120 || controller == 123)) {
                     for (auto& note : g_channelNotes[channel])
                         note.store(0.0f, std::memory_order_relaxed);
+                    g_lastMidiChannel.store(channel, std::memory_order_relaxed);
+                    g_lastMidiNote.store(-1, std::memory_order_relaxed);
                 }
             }
         }

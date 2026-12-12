@@ -278,8 +278,7 @@ tresult PLUGIN_API TestView::canResize() {
 tresult PLUGIN_API TestView::checkSizeConstraint(ViewRect* rect) {
     if (!rect) return kInvalidArgument;
 
-    // Keep a conservative fixed minimum for this first resize-only milestone.
-    // The minimum will become content/settings-driven in the proportional-layout phase.
+    // Keep a conservative minimum while the complete drawing scales from its 100% reference geometry.
     const int requestedWidth = (std::max)(kMinimumWidth, rect->getWidth());
     const int requestedHeight = (std::max)(kMinimumHeight, rect->getHeight());
     rect->right = rect->left + requestedWidth;
@@ -320,8 +319,10 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
         const int visibleNotes = s.lastNote-s.firstNote+1;
         const int referenceWidth = s.displayRowX + visibleNotes*s.notePixelW + kRightMargin;
         const int referenceHeight = s.displayRowY + 16*(s.lineThickness+s.interlinesH) + s.footerY;
-        const double scaleX = static_cast<double>(area.right-area.left) / referenceWidth;
-        const double scaleY = static_cast<double>(area.bottom-area.top) / referenceHeight;
+        const int actualWidth = (std::max)(1,area.right-area.left);
+        const int actualHeight = (std::max)(1,area.bottom-area.top);
+        const double scaleX = static_cast<double>(actualWidth) / referenceWidth;
+        const double scaleY = static_cast<double>(actualHeight) / referenceHeight;
 
         // Draw everything in 100% reference coordinates. Only the mapping to the
         // actual editor size changes, so no geometry is ever scaled from itself.

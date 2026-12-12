@@ -6,15 +6,15 @@
 using namespace Steinberg;
 using namespace Steinberg::Vst;
 
-BEGIN_FACTORY_DEF("Claude-Samuel Levine", "https://www.cslevine.com", "mailto:info@cslevine.com")
+BEGIN_FACTORY_DEF("cslevine", "https://www.cslevine.com", "mailto:info@cslevine.com")
 
 DEF_CLASS2(INLINE_UID_FROM_FUID(kTestProcessorUID),
     PClassInfo::kManyInstances, kVstAudioEffectClass, "MIDIPIXELS_VST",
-    Vst::kDistributable, "Instrument", "0.4.0",
+    Vst::kDistributable, "Instrument", "0.0.5",
     kVstVersionString, TestProcessor::createInstance)
 
 DEF_CLASS2(INLINE_UID_FROM_FUID(kTestControllerUID),
     PClassInfo::kManyInstances, kVstComponentControllerClass, "MIDIPIXELS_VST Controller",
-    0, "", "0.4.0", kVstVersionString, TestController::createInstance)
+    0, "", "0.0.5", kVstVersionString, TestController::createInstance)
 
 END_FACTORY

@@ -20,7 +20,7 @@ public:
     tresult PLUGIN_API queryInterface(const char* iid, void** obj) SMTG_OVERRIDE;
 private:
     // Keep the editor dimensions in the controller, which survives editor close/reopen.
-    int32 editorWidth_ = 640;
-    int32 editorHeight_ = 360;
+    int32 editorWidth_ = 0;
+    int32 editorHeight_ = 0;
 };
 }

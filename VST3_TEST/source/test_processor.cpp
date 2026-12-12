@@ -25,6 +25,43 @@ tresult PLUGIN_API TestProcessor::initialize(FUnknown* context) {
 }
 
 tresult PLUGIN_API TestProcessor::process(ProcessData& data) {
+    // MIDI CC64 and pitch bend arrive through the host's parameter mapping,
+    // not as kLegacyMIDICCOutEvent. Apply the latest value for each channel.
+    if (data.inputParameterChanges) {
+        const int32 queueCount = data.inputParameterChanges->getParameterCount();
+        for (int32 i = 0; i < queueCount; ++i) {
+            IParamValueQueue* queue = data.inputParameterChanges->getParameterData(i);
+            if (!queue || queue->getPointCount() <= 0)
+                continue;
+
+            ParamValue normalized = 0.0;
+            int32 sampleOffset = 0;
+            if (queue->getPoint(queue->getPointCount() - 1, sampleOffset, normalized) != kResultOk)
+                continue;
+
+            const ParamID id = queue->getParameterId();
+            if (id >= 1000 && id < 1016) {
+                const int channel = id - 1000;
+                const bool sustainOn = normalized >= 0.5;
+                const bool wasOn = g_sustain[channel].exchange(
+                    sustainOn, std::memory_order_relaxed);
+                if (wasOn && !sustainOn) {
+                    for (int note = 0; note < 128; ++note) {
+                        if (g_sustainHeld[channel][note].exchange(
+                                false, std::memory_order_relaxed))
+                            g_channelNotes[channel][note].store(
+                                0.0f, std::memory_order_relaxed);
+                    }
+                }
+            } else if (id >= 2000 && id < 2016) {
+                const int channel = id - 2000;
+                const int bend14 = static_cast<int>(std::lround(
+                    std::clamp(normalized, 0.0, 1.0) * 16383.0));
+                g_pitchBend[channel].store(bend14 - 8192, std::memory_order_relaxed);
+            }
+        }
+    }
+
     if (data.inputEvents) {
         const int32 eventCount = data.inputEvents->getEventCount();
         for (int32 i = 0; i < eventCount; ++i) {
@@ -51,36 +88,6 @@ tresult PLUGIN_API TestProcessor::process(ProcessData& data) {
                         g_sustainHeld[channel][note].store(false, std::memory_order_relaxed);
                         g_channelNotes[channel][note].store(0.0f, std::memory_order_relaxed);
                     }
-                }
-            } else if (event.type == Event::kLegacyMIDICCOutEvent) {
-                const int channel = event.midiCCOut.channel;
-                const int controller = event.midiCCOut.controlNumber;
-                if (channel < 0 || channel >= 16)
-                    continue;
-
-                if (controller == kCtrlSustainOnOff) {
-                    const bool sustainOn = event.midiCCOut.value >= 65;
-                    const bool wasOn = g_sustain[channel].exchange(
-                        sustainOn, std::memory_order_relaxed);
-                    if (wasOn && !sustainOn) {
-                        for (int note = 0; note < 128; ++note) {
-                            if (g_sustainHeld[channel][note].exchange(
-                                    false, std::memory_order_relaxed))
-                                g_channelNotes[channel][note].store(
-                                    0.0f, std::memory_order_relaxed);
-                        }
-                    }
-                } else if (controller == kPitchBend) {
-                    const int bend14 = (static_cast<int>(event.midiCCOut.value2 & 0x7f) << 7) |
-                                       static_cast<int>(event.midiCCOut.value & 0x7f);
-                    g_pitchBend[channel].store(bend14 - 8192, std::memory_order_relaxed);
-                } else if (controller == kCtrlAllSoundsOff ||
-                           controller == kCtrlAllNotesOff) {
-                    for (int note = 0; note < 128; ++note) {
-                        g_sustainHeld[channel][note].store(false, std::memory_order_relaxed);
-                        g_channelNotes[channel][note].store(0.0f, std::memory_order_relaxed);
-                    }
-                    g_sustain[channel].store(false, std::memory_order_relaxed);
                 }
             }
         }

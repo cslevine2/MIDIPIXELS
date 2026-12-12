@@ -1,4 +1,4 @@
-name: Build MIDIPIXELS_VST v0.01
+name: Build MIDIPIXELS_VST v0.02
 
 on:
   push:
@@ -35,7 +35,7 @@ jobs:
             Select-Object -First 1
           if (-not $found) { throw "Compiled MIDIPIXELS_VST bundle not found." }
 
-          $stage = "MIDIPIXELS_VST_v0.01"
+          $stage = "MIDIPIXELS_VST_v0.02"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item $found.FullName "$stage\MIDIPIXELS_VST.vst3" -Recurse
           Copy-Item "VST3_TEST/SETTINGS_VST.INI" "$stage\MIDIPIXELS_VST.vst3\Contents\SETTINGS_VST.INI"
@@ -51,12 +51,12 @@ jobs:
           Write-Host "Installed to $target"
           '@ | Set-Content "$stage\INSTALL.ps1" -Encoding UTF8
 
-          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST_v0.01.zip" -Force
+          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST_v0.02.zip" -Force
 
       - name: Upload ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MIDIPIXELS_VST_v0.01
-          path: "MIDIPIXELS_VST_v0.01.zip"
+          name: MIDIPIXELS_VST_v0.02
+          path: "MIDIPIXELS_VST_v0.02.zip"
           if-no-files-found: error
           retention-days: 30

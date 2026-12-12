@@ -9,6 +9,8 @@ public:
         return static_cast<Vst::IEditController*>(new TestController);
     }
     tresult PLUGIN_API initialize(FUnknown* context) SMTG_OVERRIDE;
+    tresult PLUGIN_API getState(IBStream* state) SMTG_OVERRIDE;
+    tresult PLUGIN_API setState(IBStream* state) SMTG_OVERRIDE;
     IPlugView* PLUGIN_API createView(FIDString name) SMTG_OVERRIDE;
     tresult PLUGIN_API getMidiControllerAssignment(
         int32 busIndex, int16 channel, Vst::CtrlNumber midiControllerNumber,

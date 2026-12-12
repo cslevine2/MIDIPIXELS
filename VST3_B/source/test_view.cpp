@@ -381,11 +381,6 @@ tresult PLUGIN_API TestView::onSize(ViewRect* size) {
 }
 
 LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARAM lParam) {
-    if (message == WM_TIMER && wParam == kRefreshTimer) {
-        InvalidateRect(hwnd,nullptr,FALSE);
-        return 0;
-    }
-
     if (message == WM_NCCREATE) {
         const auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
         SetWindowLongPtrW(hwnd,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(create->lpCreateParams));

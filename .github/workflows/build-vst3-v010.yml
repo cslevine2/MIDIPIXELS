@@ -1,12 +1,12 @@
-name: Build MIDIPIXELS_VST v0.1.0
+name: Build MIDIPIXELS_VST v0.1.01
 
 on:
   push:
     branches:
-      - "vsti-v0.1.0"
+      - "vsti-v0.1.01"
     paths:
       - "VST3_B/**"
-      - ".github/workflows/build-vst3-v010.yml"
+      - ".github/workflows/build-vst3-v0101.yml"
   workflow_dispatch:
 
 permissions:
@@ -37,7 +37,7 @@ jobs:
             Select-Object -First 1
           if (-not $found) { throw "Compiled MIDIPIXELS_VST bundle not found." }
 
-          $stage = "MIDIPIXELS_VST_v0.1.0"
+          $stage = "MIDIPIXELS_VST_v0.1.01"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
           Copy-Item $found.FullName "$stage\MIDIPIXELS_VST.vst3" -Recurse
           Copy-Item "VST3_B/SETTINGS_VST.INI" "$stage\MIDIPIXELS_VST.vst3\Contents\SETTINGS_VST.INI"
@@ -62,12 +62,12 @@ jobs:
           Write-Host "Installed to $target"
           '@ | Set-Content "$stage\INSTALL.ps1" -Encoding UTF8
 
-          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST_v0.1.0.zip" -Force
+          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST_v0.1.01.zip" -Force
 
       - name: Upload ZIP
         uses: actions/upload-artifact@v4
         with:
-          name: MIDIPIXELS_VST_v0.1.0
-          path: "MIDIPIXELS_VST_v0.1.0.zip"
+          name: MIDIPIXELS_VST_v0.1.01
+          path: "MIDIPIXELS_VST_v0.1.01.zip"
           if-no-files-found: error
           retention-days: 30

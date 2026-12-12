@@ -319,8 +319,8 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
         const int visibleNotes = s.lastNote-s.firstNote+1;
         const int referenceWidth = s.displayRowX + visibleNotes*s.notePixelW + kRightMargin;
         const int referenceHeight = s.displayRowY + 16*(s.lineThickness+s.interlinesH) + s.footerY;
-        const int actualWidth = (std::max)(1,area.right-area.left);
-        const int actualHeight = (std::max)(1,area.bottom-area.top);
+        const int actualWidth = (std::max)(1,static_cast<int>(area.right-area.left));
+        const int actualHeight = (std::max)(1,static_cast<int>(area.bottom-area.top));
         const double scaleX = static_cast<double>(actualWidth) / referenceWidth;
         const double scaleY = static_cast<double>(actualHeight) / referenceHeight;
 

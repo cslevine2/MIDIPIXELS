@@ -37,6 +37,7 @@ struct Settings {
     COLORREF midiControlsColor = RGB(70,70,70);
     COLORREF panCenterColor = RGB(80,80,80);
     int instrumentFontSize = 12, appNameFontSize = 20;
+    int pitchBendRange = 40;
     COLORREF instrumentFontColor = RGB(200,200,200);
     COLORREF appNameColor = RGB(10,10,10);
 };
@@ -119,6 +120,7 @@ Settings loadSettings() {
     iniPair(path,L"Notes",L"PercuPixelWH",s.percussionPixelW,s.percussionPixelH);
     s.sharpPixelShift = iniInt(path,L"Notes",L"SharpPixelShift",s.sharpPixelShift);
     s.percussionSharpPixelShift = iniInt(path,L"Notes",L"PercuSharpPixelShift",s.percussionSharpPixelShift);
+    s.pitchBendRange = (std::max)(0,iniInt(path,L"Notes",L"pitchbendrange",s.pitchBendRange));
     s.velocityMinimum = std::clamp(iniFloat(path,L"Notes",L"VelocityMinimumPercent",s.velocityMinimum),0.0f,100.0f);
     s.velocityCurve = std::clamp(iniFloat(path,L"Notes",L"VelocityCurve",s.velocityCurve),0.01f,8.0f);
     s.displayRowY = (std::max)(0,iniInt(path,L"Display",L"DisplayRowY",s.displayRowY));
@@ -164,6 +166,30 @@ COLORREF noteColor(int note, float velocity, bool percussion) {
     const float minimum = s.velocityMinimum / 100.0f;
     const float brightness = minimum + (1.0f-minimum)*curve;
     return scaleColor(s.noteColors[note % 12],brightness);
+}
+
+COLORREF dimSustainColor(COLORREF color) {
+    return RGB((GetRValue(color)+1)/2,
+               (GetGValue(color)+1)/2,
+               (GetBValue(color)+1)/2);
+}
+
+void drawNotePitchBend(HDC dc, const RECT& noteRect, int bend) {
+    const int range = settings().pitchBendRange;
+    if (range <= 0 || bend == 0) return;
+    const int length = static_cast<int>(
+        static_cast<long long>(bend) * range / 8192);
+    if (length == 0) return;
+    const int anchor = noteRect.left;
+    const int x1 = length < 0 ? anchor + length : anchor;
+    const int x2 = length < 0 ? anchor : anchor + length;
+    const int y = noteRect.top + (noteRect.bottom-noteRect.top)/2;
+    HPEN pen = CreatePen(PS_SOLID,2,settings().midiControlsColor);
+    HGDIOBJ oldPen = SelectObject(dc,pen);
+    MoveToEx(dc,x1,y,nullptr);
+    LineTo(dc,x2,y);
+    SelectObject(dc,oldPen);
+    DeleteObject(pen);
 }
 }
 
@@ -295,7 +321,8 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             const int pixelH = percussion?s.percussionPixelH:s.notePixelH;
             for (int note=s.firstNote;note<=s.lastNote;++note) {
                 const float velocity = g_channelNotes[channel][note].load(std::memory_order_relaxed);
-                if (velocity<=0.0f) continue;
+                const bool sustained = g_sustainHeld[channel][note].load(std::memory_order_relaxed);
+                if (velocity<=0.0f && !sustained) continue;
                 const int sharpShift = isSharp(note)
                     ? (percussion?s.percussionSharpPixelShift:s.sharpPixelShift):0;
                 // Sharp notes keep their exact horizontal grid position and move upward,
@@ -303,9 +330,13 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
                 const int x = kLeftMargin+(note-s.firstNote)*noteStep;
                 const int y = rowY-pixelH-sharpShift;
                 RECT pixelRect{x,y,x+pixelW,y+pixelH};
-                HBRUSH pixelBrush = CreateSolidBrush(noteColor(note,velocity,percussion));
+                COLORREF color = noteColor(note,velocity,percussion);
+                if (sustained) color = dimSustainColor(color);
+                HBRUSH pixelBrush = CreateSolidBrush(color);
                 FillRect(dc,&pixelRect,pixelBrush);
                 DeleteObject(pixelBrush);
+                drawNotePitchBend(dc,pixelRect,
+                    g_pitchBend[channel].load(std::memory_order_relaxed));
             }
         }
 
@@ -317,7 +348,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
             DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
         HGDIOBJ oldFont=SelectObject(dc,footerFont);
-        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.04",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.05",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         SelectObject(dc,oldFont);
         DeleteObject(footerFont);
 

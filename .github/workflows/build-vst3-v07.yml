@@ -3,10 +3,10 @@ name: Build MIDIPIXELS_VST v0.07
 on:
   push:
     branches:
-      - "vsti-v0.07b"
+      - "vsti-v0.07"
     paths:
       - "VST3_B/**"
-      - ".github/workflows/build-vst3-beta.yml"
+      - ".github/workflows/build-vst3-v07.yml"
   workflow_dispatch:
 
 permissions:

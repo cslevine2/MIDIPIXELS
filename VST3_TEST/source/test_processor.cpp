@@ -2,6 +2,7 @@
 #include "test_ids.h"
 #include "test_midi_state.h"
 #include "pluginterfaces/vst/ivstevents.h"
+#include "pluginterfaces/vst/ivstparameterchanges.h"
 #include <algorithm>
 #include <cmath>
 

@@ -3,6 +3,7 @@
 #include "test_ids.h"
 #include "pluginterfaces/vst/ivsteditcontroller.h"
 #include "pluginterfaces/vst/ivstmidicontrollers.h"
+#include "pluginterfaces/base/ibstream.h"
 
 using namespace Steinberg;
 

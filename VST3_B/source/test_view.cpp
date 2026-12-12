@@ -191,7 +191,10 @@ void drawNotePitchBend(HDC dc, const RECT& noteRect, int bend) {
 }
 
 namespace Steinberg {
-TestView::TestView() : CPluginView() {
+TestView::TestView(int32& savedWidth, int32& savedHeight)
+    : CPluginView(), savedWidth_(savedWidth), savedHeight_(savedHeight),
+      width_((std::max)(kMinimumWidth, savedWidth)),
+      height_((std::max)(kMinimumHeight, savedHeight)) {
     setRect(ViewRect(0, 0, width_, height_));
 }
 
@@ -276,6 +279,10 @@ tresult PLUGIN_API TestView::onSize(ViewRect* size) {
 
     width_ = (std::max)(kMinimumWidth, size->getWidth());
     height_ = (std::max)(kMinimumHeight, size->getHeight());
+    // Save dimensions outside the view object: Cubase destroys/recreates the view
+    // when the editor is closed/reopened with its 'e' button.
+    savedWidth_ = width_;
+    savedHeight_ = height_;
     setRect(ViewRect(0,0,width_,height_));
 
     if (window_) {

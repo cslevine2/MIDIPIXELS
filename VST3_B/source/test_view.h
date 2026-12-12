@@ -1,5 +1,6 @@
 #pragma once
 // v0.09: static interface is cached; only live MIDI data is redrawn.
+// Cache lifetime is scoped to this editor instance.
 #include "public.sdk/source/common/pluginview.h"
 #include <windows.h>
 

@@ -263,20 +263,6 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
         const int rowAreaHeight = 16*rowPitch;
         const int top = s.displayRowY;
 
-        // Vertical pitch guides: C3 (MIDI 60) is highlighted separately.
-        for (int guideNote=s.firstNote; guideNote<=s.lastNote; ++guideNote) {
-            if (guideNote % 12 != 0) continue;
-            const int guideX = kLeftMargin +
-                static_cast<int>(std::lround((guideNote-s.firstNote)*noteStep));
-            const COLORREF guideColor = (guideNote==60) ? s.middleCColor : s.octaveCColor;
-            HPEN pen = CreatePen(PS_SOLID,1,guideColor);
-            HGDIOBJ oldPen = SelectObject(dc,pen);
-            MoveToEx(dc,guideX,top-3,nullptr);
-            LineTo(dc,guideX,top+rowAreaHeight);
-            SelectObject(dc,oldPen);
-            DeleteObject(pen);
-        }
-
         // Display order follows the Windows MIDIPIXELS player: channel 1 at bottom, 16 at top.
         for (int channel=0;channel<16;++channel) {
             const int rowY = top+(15-channel)*rowPitch;
@@ -289,6 +275,19 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             HBRUSH guideBrush = CreateSolidBrush(lineColor);
             FillRect(dc,&guideRect,guideBrush);
             DeleteObject(guideBrush);
+
+            // C markers are colored blocks integrated into each guide line.
+            // Their width follows the second NotePixelWH value, as specified for v0.02.
+            for (int guideNote=s.firstNote;guideNote<=s.lastNote;++guideNote) {
+                if (guideNote % 12 != 0) continue;
+                const int markerX = kLeftMargin +
+                    static_cast<int>(std::lround((guideNote-s.firstNote)*noteStep));
+                const COLORREF markerColor = (guideNote==60) ? s.middleCColor : s.octaveCColor;
+                RECT markerRect{markerX,rowY,markerX+s.notePixelH,rowY+s.lineThickness};
+                HBRUSH markerBrush = CreateSolidBrush(markerColor);
+                FillRect(dc,&markerRect,markerBrush);
+                DeleteObject(markerBrush);
+            }
 
             const bool percussion = channel==9;
             const int pixelW = percussion?s.percussionPixelW:s.notePixelW;
@@ -315,7 +314,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
             DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
         HGDIOBJ oldFont=SelectObject(dc,footerFont);
-        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.01",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.02",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         SelectObject(dc,oldFont);
         DeleteObject(footerFont);
 

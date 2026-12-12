@@ -1,0 +1,20 @@
+#include "test_processor.h"
+#include "test_controller.h"
+#include "test_ids.h"
+#include "public.sdk/source/main/pluginfactory.h"
+
+using namespace Steinberg;
+using namespace Steinberg::Vst;
+
+BEGIN_FACTORY_DEF("cslevine", "https://www.cslevine.com", "mailto:info@cslevine.com")
+
+DEF_CLASS2(INLINE_UID_FROM_FUID(kTestProcessorUID),
+    PClassInfo::kManyInstances, kVstAudioEffectClass, "MIDIPIXELS_VST",
+    Vst::kDistributable, "Instrument", "0.0.5b",
+    kVstVersionString, TestProcessor::createInstance)
+
+DEF_CLASS2(INLINE_UID_FROM_FUID(kTestControllerUID),
+    PClassInfo::kManyInstances, kVstComponentControllerClass, "MIDIPIXELS_VST Controller",
+    0, "", "0.0.5b", kVstVersionString, TestController::createInstance)
+
+END_FACTORY

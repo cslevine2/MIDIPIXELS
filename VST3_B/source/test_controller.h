@@ -18,5 +18,9 @@ public:
     // to the EditController implementation, as in Steinberg's AGain example.
     DELEGATE_REFCOUNT(Vst::EditController)
     tresult PLUGIN_API queryInterface(const char* iid, void** obj) SMTG_OVERRIDE;
+private:
+    // Keep the editor dimensions in the controller, which survives editor close/reopen.
+    int32 editorWidth_ = 640;
+    int32 editorHeight_ = 360;
 };
 }

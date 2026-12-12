@@ -12,8 +12,6 @@
 using namespace Steinberg;
 
 namespace {
-constexpr int kEditorWidth = 640;
-constexpr int kEditorHeight = 360;
 constexpr wchar_t kWindowClass[] = L"MIDIPIXELS_VST_WINDOW";
 constexpr UINT_PTR kRefreshTimer = 1;
 constexpr int kLeftMargin = 42;
@@ -194,7 +192,7 @@ void drawNotePitchBend(HDC dc, const RECT& noteRect, int bend) {
 
 namespace Steinberg {
 TestView::TestView() : CPluginView() {
-    setRect(ViewRect(0, 0, kEditorWidth, kEditorHeight));
+    setRect(ViewRect(0, 0, width_, height_));
 }
 
 TestView::~TestView() {
@@ -230,7 +228,7 @@ tresult PLUGIN_API TestView::attached(void* parent, FIDString type) {
     }
 
     window_ = CreateWindowExW(0,kWindowClass,L"MIDIPIXELS_VST",
-        WS_CHILD | WS_VISIBLE,0,0,kEditorWidth,kEditorHeight,
+        WS_CHILD | WS_VISIBLE,0,0,width_,height_,
         static_cast<HWND>(parent),nullptr,GetModuleHandleW(nullptr),this);
     if (!window_) {
         CPluginView::removed();
@@ -251,15 +249,40 @@ tresult PLUGIN_API TestView::removed() {
 }
 
 tresult PLUGIN_API TestView::getSize(ViewRect* size) {
-    if (!size) return kResultFalse;
-    *size = ViewRect(0,0,kEditorWidth,kEditorHeight);
+    if (!size) return kInvalidArgument;
+    *size = ViewRect(0,0,width_,height_);
     return kResultOk;
 }
 
+tresult PLUGIN_API TestView::canResize() {
+    // Let the host (Cubase) provide the native window resize handles.
+    return kResultTrue;
+}
+
+tresult PLUGIN_API TestView::checkSizeConstraint(ViewRect* rect) {
+    if (!rect) return kInvalidArgument;
+
+    // Keep a conservative fixed minimum for this first resize-only milestone.
+    // The minimum will become content/settings-driven in the proportional-layout phase.
+    const int requestedWidth = (std::max)(kMinimumWidth, rect->getWidth());
+    const int requestedHeight = (std::max)(kMinimumHeight, rect->getHeight());
+    rect->right = rect->left + requestedWidth;
+    rect->bottom = rect->top + requestedHeight;
+    return kResultTrue;
+}
+
 tresult PLUGIN_API TestView::onSize(ViewRect* size) {
-    if (!size || !window_) return kResultFalse;
-    SetWindowPos(window_,nullptr,0,0,size->getWidth(),size->getHeight(),
-                 SWP_NOZORDER | SWP_NOACTIVATE);
+    if (!size) return kInvalidArgument;
+
+    width_ = (std::max)(kMinimumWidth, size->getWidth());
+    height_ = (std::max)(kMinimumHeight, size->getHeight());
+    setRect(ViewRect(0,0,width_,height_));
+
+    if (window_) {
+        SetWindowPos(window_,nullptr,0,0,width_,height_,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+        InvalidateRect(window_,nullptr,TRUE);
+    }
     return kResultOk;
 }
 

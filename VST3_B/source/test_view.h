@@ -5,7 +5,7 @@
 namespace Steinberg {
 class TestView final : public CPluginView {
 public:
-    TestView();
+    TestView(int32& savedWidth, int32& savedHeight);
     ~TestView() SMTG_OVERRIDE;
     tresult PLUGIN_API isPlatformTypeSupported(FIDString type) SMTG_OVERRIDE;
     tresult PLUGIN_API attached(void* parent, FIDString type) SMTG_OVERRIDE;
@@ -17,6 +17,8 @@ public:
 private:
     static constexpr int kMinimumWidth = 320;
     static constexpr int kMinimumHeight = 180;
+    int32& savedWidth_;
+    int32& savedHeight_;
     int width_ = 640;
     int height_ = 360;
     HWND window_ = nullptr;

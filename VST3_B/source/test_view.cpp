@@ -14,8 +14,7 @@ using namespace Steinberg;
 namespace {
 constexpr wchar_t kWindowClass[] = L"MIDIPIXELS_VST_WINDOW";
 constexpr UINT_PTR kRefreshTimer = 1;
-constexpr int kLeftMargin = 42;
-constexpr int kRightMargin = 12;
+constexpr int kRightMargin = 10;
 
 struct Settings {
     COLORREF background = RGB(20, 20, 30);
@@ -28,7 +27,9 @@ struct Settings {
     int notePixelW = 6, notePixelH = 6, sharpPixelShift = 1;
     int percussionPixelW = 3, percussionPixelH = 6, percussionSharpPixelShift = 0;
     float velocityMinimum = 20.0f, velocityCurve = 2.0f;
-    int displayRowY = 30, firstNote = 21, lastNote = 108, lineThickness = 5;
+    int displayRowX = 42, displayRowY = 30;
+    int firstNote = 21, lastNote = 108, lineThickness = 5;
+    int interlinesH = 13, footerY = 44;
     COLORREF linesColor = RGB(80,90,80);
     COLORREF middleCColor = RGB(110,120,110);
     COLORREF octaveCColor = RGB(70,80,70);
@@ -121,7 +122,10 @@ Settings loadSettings() {
     s.pitchBendRange = (std::max)(0,iniInt(path,L"Notes",L"pitchbendrange",s.pitchBendRange));
     s.velocityMinimum = std::clamp(iniFloat(path,L"Notes",L"VelocityMinimumPercent",s.velocityMinimum),0.0f,100.0f);
     s.velocityCurve = std::clamp(iniFloat(path,L"Notes",L"VelocityCurve",s.velocityCurve),0.01f,8.0f);
+    s.displayRowX = (std::max)(0,iniInt(path,L"Display",L"DisplayRowX",s.displayRowX));
     s.displayRowY = (std::max)(0,iniInt(path,L"Display",L"DisplayRowY",s.displayRowY));
+    s.interlinesH = (std::max)(0,iniInt(path,L"Display",L"InterlinesH",s.interlinesH));
+    s.footerY = (std::max)(1,iniInt(path,L"FooterText",L"FooterY",s.footerY));
     s.firstNote = std::clamp(iniInt(path,L"Display",L"FirstNote",s.firstNote),0,127);
     s.lastNote = std::clamp(iniInt(path,L"Display",L"LastNote",s.lastNote),0,127);
     if (s.lastNote < s.firstNote) std::swap(s.firstNote,s.lastNote);
@@ -192,9 +196,18 @@ void drawNotePitchBend(HDC dc, const RECT& noteRect, int bend) {
 
 namespace Steinberg {
 TestView::TestView(int32& savedWidth, int32& savedHeight)
-    : CPluginView(), savedWidth_(savedWidth), savedHeight_(savedHeight),
-      width_((std::max)(kMinimumWidth, savedWidth)),
-      height_((std::max)(kMinimumHeight, savedHeight)) {
+    : CPluginView(), savedWidth_(savedWidth), savedHeight_(savedHeight) {
+    const auto& s = settings();
+    const int visibleNotes = s.lastNote - s.firstNote + 1;
+    const int defaultViewWidth = s.displayRowX + s.notePixelW * visibleNotes + kRightMargin;
+    const int defaultViewHeight = s.displayRowY + 16 * (s.lineThickness + s.interlinesH) + s.footerY;
+
+    // Zero means no user-sized editor has been saved yet: start at the 100% reference size.
+    if (savedWidth_ <= 0) savedWidth_ = defaultViewWidth;
+    if (savedHeight_ <= 0) savedHeight_ = defaultViewHeight;
+
+    width_ = (std::max)(kMinimumWidth, savedWidth_);
+    height_ = (std::max)(kMinimumHeight, savedHeight_);
     setRect(ViewRect(0, 0, width_, height_));
 }
 
@@ -304,29 +317,41 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
         RECT area{};
         GetClientRect(hwnd,&area);
         const auto& s = settings();
+        const int visibleNotes = s.lastNote-s.firstNote+1;
+        const int referenceWidth = s.displayRowX + visibleNotes*s.notePixelW + kRightMargin;
+        const int referenceHeight = s.displayRowY + 16*(s.lineThickness+s.interlinesH) + s.footerY;
+        const double scaleX = static_cast<double>(area.right-area.left) / referenceWidth;
+        const double scaleY = static_cast<double>(area.bottom-area.top) / referenceHeight;
+
+        // Draw everything in 100% reference coordinates. Only the mapping to the
+        // actual editor size changes, so no geometry is ever scaled from itself.
+        SetMapMode(dc,MM_ANISOTROPIC);
+        SetWindowExtEx(dc,referenceWidth,referenceHeight,nullptr);
+        SetViewportExtEx(dc,static_cast<int>(std::lround(referenceWidth*scaleX)),
+                         static_cast<int>(std::lround(referenceHeight*scaleY)),nullptr);
+        SetWindowOrgEx(dc,0,0,nullptr);
+        SetViewportOrgEx(dc,0,0,nullptr);
+        RECT referenceArea{0,0,referenceWidth,referenceHeight};
         HBRUSH background = CreateSolidBrush(s.background);
-        FillRect(dc,&area,background);
+        FillRect(dc,&referenceArea,background);
         DeleteObject(background);
 
         SetBkMode(dc,TRANSPARENT);
         SetTextColor(dc,s.instrumentFontColor);
-        const int visibleNotes = s.lastNote-s.firstNote+1;
-        // Horizontal pitch grid is fixed by NotePixelWH width, not by editor width.
+        // Horizontal pitch grid is fixed by NotePixelWH width at the 100% reference size.
         const int noteStep = s.notePixelW;
-        const int notesAreaRight = kLeftMargin + visibleNotes*noteStep;
-        const int interlines = 13;
-        const int rowPitch = s.lineThickness+interlines;
-        const int rowAreaHeight = 16*rowPitch;
+        const int notesAreaRight = s.displayRowX + visibleNotes*noteStep;
+        const int rowPitch = s.lineThickness+s.interlinesH;
         const int top = s.displayRowY;
 
         // Display order follows the Windows MIDIPIXELS player: channel 1 at bottom, 16 at top.
         for (int channel=0;channel<16;++channel) {
             const int rowY = top+(15-channel)*rowPitch;
-            RECT labelRect{kLeftMargin-34,rowY-5,kLeftMargin-8,rowY+s.lineThickness+5};
+            RECT labelRect{s.displayRowX-34,rowY-5,s.displayRowX-8,rowY+s.lineThickness+5};
             DrawTextW(dc,std::to_wstring(channel+1).c_str(),-1,&labelRect,
                       DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
 
-            RECT guideRect{kLeftMargin,rowY,notesAreaRight,rowY+s.lineThickness};
+            RECT guideRect{s.displayRowX,rowY,notesAreaRight,rowY+s.lineThickness};
             const COLORREF lineColor = s.linesColor;
             HBRUSH guideBrush = CreateSolidBrush(lineColor);
             FillRect(dc,&guideRect,guideBrush);
@@ -336,7 +361,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             // Their width follows the second NotePixelWH value, as specified for v0.02.
             for (int guideNote=s.firstNote;guideNote<=s.lastNote;++guideNote) {
                 if (guideNote % 12 != 0) continue;
-                const int markerX = kLeftMargin +
+                const int markerX = s.displayRowX +
                     (guideNote-s.firstNote)*noteStep;
                 const COLORREF markerColor = (guideNote==60) ? s.middleCColor : s.octaveCColor;
                 RECT markerRect{markerX,rowY,markerX+s.notePixelH,rowY+s.lineThickness};
@@ -356,7 +381,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
                     ? (percussion?s.percussionSharpPixelShift:s.sharpPixelShift):0;
                 // Sharp notes keep their exact horizontal grid position and move upward,
                 // like the raised black keys of a piano keyboard.
-                const int x = kLeftMargin+(note-s.firstNote)*noteStep;
+                const int x = s.displayRowX+(note-s.firstNote)*noteStep;
                 const int y = rowY-pixelH-sharpShift;
                 RECT pixelRect{x,y,x+pixelW,y+pixelH};
                 COLORREF color = noteColor(note,velocity,percussion);
@@ -369,15 +394,15 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             }
         }
 
-        RECT titleRect=area;
-        titleRect.top=area.bottom-34;
-        titleRect.bottom=area.bottom-10;
+        RECT titleRect=referenceArea;
+        titleRect.top=referenceHeight-s.footerY+10;
+        titleRect.bottom=referenceHeight-10;
         SetTextColor(dc,s.appNameColor);
         HFONT footerFont=CreateFontW(s.appNameFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,
             DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
             DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
         HGDIOBJ oldFont=SelectObject(dc,footerFont);
-        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.07",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.08",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         SelectObject(dc,oldFont);
         DeleteObject(footerFont);
 

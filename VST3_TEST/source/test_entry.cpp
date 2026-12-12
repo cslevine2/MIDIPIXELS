@@ -10,11 +10,11 @@ BEGIN_FACTORY_DEF("Claude-Samuel Levine", "https://www.cslevine.com", "mailto:in
 
 DEF_CLASS2(INLINE_UID_FROM_FUID(kTestProcessorUID),
     PClassInfo::kManyInstances, kVstAudioEffectClass, "MIDIPIXELS_VST",
-    Vst::kDistributable, "Instrument", "0.2.0",
+    Vst::kDistributable, "Instrument", "0.3.0",
     kVstVersionString, TestProcessor::createInstance)
 
 DEF_CLASS2(INLINE_UID_FROM_FUID(kTestControllerUID),
     PClassInfo::kManyInstances, kVstComponentControllerClass, "MIDIPIXELS_VST Controller",
-    0, "", "0.2.0", kVstVersionString, TestController::createInstance)
+    0, "", "0.3.0", kVstVersionString, TestController::createInstance)
 
 END_FACTORY

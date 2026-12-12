@@ -14,6 +14,9 @@ public:
         int32 busIndex, int16 channel, Vst::CtrlNumber midiControllerNumber,
         Vst::ParamID& id) SMTG_OVERRIDE;
 
+    // IMidiMapping is a second FUnknown interface: delegate reference counting
+    // to the EditController implementation, as in Steinberg's AGain example.
+    DELEGATE_REFCOUNT(Vst::EditController)
     tresult PLUGIN_API queryInterface(const char* iid, void** obj) SMTG_OVERRIDE;
 };
 }

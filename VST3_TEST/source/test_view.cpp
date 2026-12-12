@@ -180,9 +180,8 @@ void drawNotePitchBend(HDC dc, const RECT& noteRect, int bend) {
     const int length = static_cast<int>(
         static_cast<long long>(bend) * range / 8192);
     if (length == 0) return;
-    const int anchor = noteRect.left;
-    const int x1 = length < 0 ? anchor + length : anchor;
-    const int x2 = length < 0 ? anchor : anchor + length;
+    const int x1 = length > 0 ? noteRect.right : noteRect.left + length;
+    const int x2 = length > 0 ? noteRect.right + length : noteRect.left;
     const int y = noteRect.top + (noteRect.bottom-noteRect.top)/2;
     HPEN pen = CreatePen(PS_SOLID,2,settings().midiControlsColor);
     HGDIOBJ oldPen = SelectObject(dc,pen);
@@ -348,7 +347,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
             DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
         HGDIOBJ oldFont=SelectObject(dc,footerFont);
-        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.05",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.05b",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         SelectObject(dc,oldFont);
         DeleteObject(footerFont);
 

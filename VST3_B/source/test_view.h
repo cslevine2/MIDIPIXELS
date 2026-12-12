@@ -1,5 +1,5 @@
 #pragma once
-// v0.08: editor dimensions are retained; rendering uses 100% reference geometry.
+// v0.09: static interface is cached; only live MIDI data is redrawn.
 #include "public.sdk/source/common/pluginview.h"
 #include <windows.h>
 
@@ -23,6 +23,9 @@ private:
     int width_ = 640;
     int height_ = 360;
     HWND window_ = nullptr;
+    HBITMAP staticBitmap_ = nullptr;
+    int staticWidth_ = 0;
+    int staticHeight_ = 0;
     static ATOM registerWindowClass();
     static LRESULT CALLBACK windowProc(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam);
 };

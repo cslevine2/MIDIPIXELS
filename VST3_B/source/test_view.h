@@ -1,5 +1,5 @@
 #pragma once
-// v0.07: editor dimensions are retained by the controller across view recreation.
+// v0.08: editor dimensions are retained; rendering uses 100% reference geometry.
 #include "public.sdk/source/common/pluginview.h"
 #include <windows.h>
 

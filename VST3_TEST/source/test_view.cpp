@@ -255,9 +255,10 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
 
         SetBkMode(dc,TRANSPARENT);
         SetTextColor(dc,s.instrumentFontColor);
-        const int availableWidth = (std::max)(1,static_cast<int>(area.right-kLeftMargin-kRightMargin));
         const int visibleNotes = s.lastNote-s.firstNote+1;
-        const double noteStep = static_cast<double>(availableWidth)/visibleNotes;
+        // Horizontal pitch grid is fixed by NotePixelWH width, not by editor width.
+        const int noteStep = s.notePixelW;
+        const int notesAreaRight = kLeftMargin + visibleNotes*noteStep;
         const int interlines = 13;
         const int rowPitch = s.lineThickness+interlines;
         const int rowAreaHeight = 16*rowPitch;
@@ -270,7 +271,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             DrawTextW(dc,std::to_wstring(channel+1).c_str(),-1,&labelRect,
                       DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
 
-            RECT guideRect{kLeftMargin,rowY,area.right-kRightMargin,rowY+s.lineThickness};
+            RECT guideRect{kLeftMargin,rowY,notesAreaRight,rowY+s.lineThickness};
             const COLORREF lineColor = s.linesColor;
             HBRUSH guideBrush = CreateSolidBrush(lineColor);
             FillRect(dc,&guideRect,guideBrush);
@@ -281,7 +282,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             for (int guideNote=s.firstNote;guideNote<=s.lastNote;++guideNote) {
                 if (guideNote % 12 != 0) continue;
                 const int markerX = kLeftMargin +
-                    static_cast<int>(std::lround((guideNote-s.firstNote)*noteStep));
+                    (guideNote-s.firstNote)*noteStep;
                 const COLORREF markerColor = (guideNote==60) ? s.middleCColor : s.octaveCColor;
                 RECT markerRect{markerX,rowY,markerX+s.notePixelH,rowY+s.lineThickness};
                 HBRUSH markerBrush = CreateSolidBrush(markerColor);
@@ -297,7 +298,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
                 if (velocity<=0.0f) continue;
                 const int sharpShift = isSharp(note)
                     ? (percussion?s.percussionSharpPixelShift:s.sharpPixelShift):0;
-                const int x = kLeftMargin+static_cast<int>(std::lround((note-s.firstNote)*noteStep))+sharpShift;
+                const int x = kLeftMargin+(note-s.firstNote)*noteStep+sharpShift;
                 const int y = rowY-pixelH;
                 RECT pixelRect{x,y,x+pixelW,y+pixelH};
                 HBRUSH pixelBrush = CreateSolidBrush(noteColor(note,velocity,percussion));
@@ -314,7 +315,7 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
             DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
             DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
         HGDIOBJ oldFont=SelectObject(dc,footerFont);
-        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.02",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.03",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
         SelectObject(dc,oldFont);
         DeleteObject(footerFont);
 

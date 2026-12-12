@@ -22,8 +22,6 @@ tresult PLUGIN_API TestController::initialize(FUnknown* context) {
     for (int32 channel = 0; channel < 16; ++channel) {
         const int32 sustainId = kSustainParamBase + channel;
         const int32 pitchBendId = kPitchBendParamBase + channel;
-        const String128 sustainTitle = {};
-        (void)sustainTitle;
         parameters.addParameter(
             STR16("Sustain"), nullptr, Vst::kStepCountToggle, 0.0,
             Vst::ParameterInfo::kCanAutomate, sustainId);

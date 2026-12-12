@@ -230,13 +230,34 @@ void drawStaticLayer(HDC dc, const Settings& s, int referenceWidth, int referenc
         }
     }
 
-    RECT titleRect{0,referenceHeight-s.footerY+10,referenceWidth,referenceHeight-10};
+    const int footerTop = referenceHeight-s.footerY;
+    RECT footerRect{0,footerTop,referenceWidth,referenceHeight};
     SetTextColor(dc,s.appNameColor);
     HFONT footerFont=CreateFontW(s.appNameFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,
         DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
         DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
     HGDIOBJ oldFont=SelectObject(dc,footerFont);
-    DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.09",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+
+    const int quarter=referenceWidth/4;
+    RECT nameRect{8,footerTop,quarter,referenceHeight};
+    RECT versionRect{quarter,footerTop,quarter*2,referenceHeight};
+    RECT dateRect{quarter*2,footerTop,quarter*3,referenceHeight};
+    RECT authorRect{quarter*3,footerTop,referenceWidth-8,referenceHeight};
+
+    const std::string compilerDate=__DATE__;
+    char monthText[4]{};
+    int day=0,year=0;
+    std::sscanf(compilerDate.c_str(),"%3s %d %d",monthText,&day,&year);
+    const char* months[]={"Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"};
+    int month=0;
+    for(int i=0;i<12;++i) if(compilerDate.find(months[i])==0) month=i+1;
+    wchar_t dateText[16]{};
+    swprintf_s(dateText,L"%04d %02d %02d",year,month,day);
+
+    DrawTextW(dc,L"MIDIPIXELS_VST",-1,&nameRect,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
+    DrawTextW(dc,L"v0.1.0",-1,&versionRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+    DrawTextW(dc,dateText,-1,&dateRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+    DrawTextW(dc,L"cslevine & IA",-1,&authorRect,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
     SelectObject(dc,oldFont);
     DeleteObject(footerFont);
 }

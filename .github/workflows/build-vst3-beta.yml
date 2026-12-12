@@ -42,6 +42,13 @@ jobs:
           Copy-Item $found.FullName "$stage\MIDIPIXELS_VST.vst3" -Recurse
           Copy-Item "VST3_B/SETTINGS_VST.INI" "$stage\MIDIPIXELS_VST.vst3\Contents\SETTINGS_VST.INI"
 
+          # Include a complete source snapshot alongside the compiled plugin.
+          $sourceBackup = Join-Path $stage "programme_source"
+          New-Item -ItemType Directory -Force -Path $sourceBackup | Out-Null
+          Copy-Item "VST3_B/CMakeLists.txt" $sourceBackup
+          Copy-Item "VST3_B/SETTINGS_VST.INI" $sourceBackup
+          Copy-Item "VST3_B/source" (Join-Path $sourceBackup "source") -Recurse
+
           @'
           $ErrorActionPreference = "Stop"
           $source = Join-Path $PSScriptRoot "MIDIPIXELS_VST.vst3"

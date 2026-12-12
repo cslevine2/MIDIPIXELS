@@ -1,0 +1,71 @@
+name: Build MIDIPIXELS_VST v0.08
+
+on:
+  push:
+    branches:
+      - "vsti-v0.08"
+    paths:
+      - "VST3_B/**"
+      - ".github/workflows/build-vst3-v08.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-vst3:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Configure VST3
+        shell: pwsh
+        run: cmake -S VST3_B -B build-vst3-beta -A x64 -DSMTG_CREATE_PLUGIN_LINK=0
+
+      - name: Compile VST3
+        shell: pwsh
+        run: cmake --build build-vst3-beta --config Release --parallel
+
+      - name: Assemble ZIP
+        shell: pwsh
+        run: |
+          $found = Get-ChildItem "build-vst3-beta" -Recurse -Directory -Filter "*.vst3" |
+            Where-Object { $_.Name -eq "MIDIPIXELS_VST.vst3" } |
+            Select-Object -First 1
+          if (-not $found) { throw "Compiled MIDIPIXELS_VST bundle not found." }
+
+          $stage = "MIDIPIXELS_VST_v0.08"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item $found.FullName "$stage\MIDIPIXELS_VST.vst3" -Recurse
+          Copy-Item "VST3_B/SETTINGS_VST.INI" "$stage\MIDIPIXELS_VST.vst3\Contents\SETTINGS_VST.INI"
+
+          # Include a complete source snapshot alongside the compiled plugin.
+          $sourceBackup = Join-Path $stage "programme_source"
+          New-Item -ItemType Directory -Force -Path $sourceBackup | Out-Null
+          Copy-Item "VST3_B/CMakeLists.txt" $sourceBackup
+          Copy-Item "VST3_B/SETTINGS_VST.INI" $sourceBackup
+          Copy-Item "VST3_B/source" (Join-Path $sourceBackup "source") -Recurse
+
+          @'
+          $ErrorActionPreference = "Stop"
+          $source = Join-Path $PSScriptRoot "MIDIPIXELS_VST.vst3"
+          $target = Join-Path $env:CommonProgramFiles "VST3\MIDIPIXELS_VST.vst3"
+          if (-not (Test-Path $source)) { throw "MIDIPIXELS_VST.vst3 is missing." }
+          New-Item -ItemType Directory -Force -Path (Split-Path $target) | Out-Null
+          if (Test-Path $target) { Remove-Item $target -Recurse -Force }
+          Copy-Item $source $target -Recurse
+          Write-Host "Installed to $target"
+          '@ | Set-Content "$stage\INSTALL.ps1" -Encoding UTF8
+
+          Compress-Archive -Path "$stage\*" -DestinationPath "MIDIPIXELS_VST_v0.08.zip" -Force
+
+      - name: Upload ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MIDIPIXELS_VST_v0.08
+          path: "MIDIPIXELS_VST_v0.08.zip"
+          if-no-files-found: error
+          retention-days: 30

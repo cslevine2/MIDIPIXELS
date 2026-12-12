@@ -6,7 +6,7 @@ on:
       - "vsti-v0.1.01"
     paths:
       - "VST3_B/**"
-      - ".github/workflows/build-vst3-v0101.yml"
+      - ".github/workflows/build-vst3-v010.yml"
   workflow_dispatch:
 
 permissions:

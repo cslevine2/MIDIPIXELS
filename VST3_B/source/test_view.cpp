@@ -194,6 +194,81 @@ void drawNotePitchBend(HDC dc, const RECT& noteRect, int bend) {
 }
 }
 
+void drawStaticLayer(HDC dc, const Settings& s, int referenceWidth, int referenceHeight) {
+    RECT referenceArea{0,0,referenceWidth,referenceHeight};
+    HBRUSH background = CreateSolidBrush(s.background);
+    FillRect(dc,&referenceArea,background);
+    DeleteObject(background);
+
+    SetBkMode(dc,TRANSPARENT);
+    SetTextColor(dc,s.instrumentFontColor);
+    const int visibleNotes = s.lastNote-s.firstNote+1;
+    const int noteStep = s.notePixelW;
+    const int notesAreaRight = s.displayRowX + visibleNotes*noteStep;
+    const int rowPitch = s.lineThickness+s.interlinesH;
+    const int top = s.displayRowY;
+
+    for (int channel=0;channel<16;++channel) {
+        const int rowY = top+(15-channel)*rowPitch;
+        RECT labelRect{s.displayRowX-34,rowY-5,s.displayRowX-8,rowY+s.lineThickness+5};
+        DrawTextW(dc,std::to_wstring(channel+1).c_str(),-1,&labelRect,
+                  DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
+
+        RECT guideRect{s.displayRowX,rowY,notesAreaRight,rowY+s.lineThickness};
+        HBRUSH guideBrush = CreateSolidBrush(s.linesColor);
+        FillRect(dc,&guideRect,guideBrush);
+        DeleteObject(guideBrush);
+
+        for (int guideNote=s.firstNote;guideNote<=s.lastNote;++guideNote) {
+            if (guideNote % 12 != 0) continue;
+            const int markerX = s.displayRowX+(guideNote-s.firstNote)*noteStep;
+            const COLORREF markerColor = (guideNote==60) ? s.middleCColor : s.octaveCColor;
+            RECT markerRect{markerX,rowY,markerX+s.notePixelH,rowY+s.lineThickness};
+            HBRUSH markerBrush = CreateSolidBrush(markerColor);
+            FillRect(dc,&markerRect,markerBrush);
+            DeleteObject(markerBrush);
+        }
+    }
+
+    RECT titleRect{0,referenceHeight-s.footerY+10,referenceWidth,referenceHeight-10};
+    SetTextColor(dc,s.appNameColor);
+    HFONT footerFont=CreateFontW(s.appNameFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,
+        DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
+        DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
+    HGDIOBJ oldFont=SelectObject(dc,footerFont);
+    DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.09",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+    SelectObject(dc,oldFont);
+    DeleteObject(footerFont);
+}
+
+void drawDynamicLayer(HDC dc, const Settings& s) {
+    const int rowPitch = s.lineThickness+s.interlinesH;
+    const int top = s.displayRowY;
+    for (int channel=0;channel<16;++channel) {
+        const int rowY = top+(15-channel)*rowPitch;
+        const bool percussion = channel==9;
+        const int pixelW = percussion?s.percussionPixelW:s.notePixelW;
+        const int pixelH = percussion?s.percussionPixelH:s.notePixelH;
+        for (int note=s.firstNote;note<=s.lastNote;++note) {
+            const float velocity = g_channelNotes[channel][note].load(std::memory_order_relaxed);
+            const bool sustained = g_sustainHeld[channel][note].load(std::memory_order_relaxed);
+            if (velocity<=0.0f && !sustained) continue;
+            const int sharpShift = isSharp(note)
+                ? (percussion?s.percussionSharpPixelShift:s.sharpPixelShift):0;
+            const int x = s.displayRowX+(note-s.firstNote)*s.notePixelW;
+            const int y = rowY-pixelH-sharpShift;
+            RECT pixelRect{x,y,x+pixelW,y+pixelH};
+            COLORREF color = noteColor(note,velocity,percussion);
+            if (sustained) color = dimSustainColor(color);
+            HBRUSH pixelBrush = CreateSolidBrush(color);
+            FillRect(dc,&pixelRect,pixelBrush);
+            DeleteObject(pixelBrush);
+            drawNotePitchBend(dc,pixelRect,
+                g_pitchBend[channel].load(std::memory_order_relaxed));
+        }
+    }
+}
+
 namespace Steinberg {
 TestView::TestView(int32& savedWidth, int32& savedHeight)
     : CPluginView(), savedWidth_(savedWidth), savedHeight_(savedHeight) {
@@ -212,8 +287,8 @@ TestView::TestView(int32& savedWidth, int32& savedHeight)
 }
 
 TestView::~TestView() {
-    if (window_)
-        removed();
+    if (window_) removed();
+    if (staticBitmap_) { DeleteObject(staticBitmap_); staticBitmap_=nullptr; }
 }
 
 ATOM TestView::registerWindowClass() {
@@ -310,106 +385,86 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
         InvalidateRect(hwnd,nullptr,FALSE);
         return 0;
     }
+
+    if (message == WM_NCCREATE) {
+        const auto* create = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        SetWindowLongPtrW(hwnd,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(create->lpCreateParams));
+        return TRUE;
+    }
+    auto* self = reinterpret_cast<TestView*>(GetWindowLongPtrW(hwnd,GWLP_USERDATA));
+    if (message == WM_SIZE && self) {
+        if (self->staticBitmap_) { DeleteObject(self->staticBitmap_); self->staticBitmap_=nullptr; }
+        self->staticWidth_=self->staticHeight_=0;
+        InvalidateRect(hwnd,nullptr,FALSE);
+        return 0;
+    }
+    if (message == WM_TIMER && wParam == kRefreshTimer) {
+        InvalidateRect(hwnd,nullptr,FALSE);
+        return 0;
+    }
     if (message == WM_PAINT) {
         PAINTSTRUCT paint{};
         HDC dc = BeginPaint(hwnd,&paint);
         RECT area{};
         GetClientRect(hwnd,&area);
-        const auto& s = settings();
-        const int visibleNotes = s.lastNote-s.firstNote+1;
-        const int referenceWidth = s.displayRowX + visibleNotes*s.notePixelW + kRightMargin;
-        const int referenceHeight = s.displayRowY + 16*(s.lineThickness+s.interlinesH) + s.footerY;
-        const int actualWidth = (std::max)(1,static_cast<int>(area.right-area.left));
-        const int actualHeight = (std::max)(1,static_cast<int>(area.bottom-area.top));
-        const double scaleX = static_cast<double>(actualWidth) / referenceWidth;
-        const double scaleY = static_cast<double>(actualHeight) / referenceHeight;
+        const int actualWidth=(std::max)(1,static_cast<int>(area.right-area.left));
+        const int actualHeight=(std::max)(1,static_cast<int>(area.bottom-area.top));
+        const auto& s=settings();
+        const int referenceWidth=s.displayRowX+(s.lastNote-s.firstNote+1)*s.notePixelW+kRightMargin;
+        const int referenceHeight=s.displayRowY+16*(s.lineThickness+s.interlinesH)+s.footerY;
+        const double scaleX=static_cast<double>(actualWidth)/referenceWidth;
+        const double scaleY=static_cast<double>(actualHeight)/referenceHeight;
 
-        // Draw everything in 100% reference coordinates. Only the mapping to the
-        // actual editor size changes, so no geometry is ever scaled from itself.
-        SetMapMode(dc,MM_ANISOTROPIC);
-        SetWindowExtEx(dc,referenceWidth,referenceHeight,nullptr);
-        SetViewportExtEx(dc,static_cast<int>(std::lround(referenceWidth*scaleX)),
-                         static_cast<int>(std::lround(referenceHeight*scaleY)),nullptr);
-        SetWindowOrgEx(dc,0,0,nullptr);
-        SetViewportOrgEx(dc,0,0,nullptr);
-        RECT referenceArea{0,0,referenceWidth,referenceHeight};
-        HBRUSH background = CreateSolidBrush(s.background);
-        FillRect(dc,&referenceArea,background);
-        DeleteObject(background);
-
-        SetBkMode(dc,TRANSPARENT);
-        SetTextColor(dc,s.instrumentFontColor);
-        // Horizontal pitch grid is fixed by NotePixelWH width at the 100% reference size.
-        const int noteStep = s.notePixelW;
-        const int notesAreaRight = s.displayRowX + visibleNotes*noteStep;
-        const int rowPitch = s.lineThickness+s.interlinesH;
-        const int top = s.displayRowY;
-
-        // Display order follows the Windows MIDIPIXELS player: channel 1 at bottom, 16 at top.
-        for (int channel=0;channel<16;++channel) {
-            const int rowY = top+(15-channel)*rowPitch;
-            RECT labelRect{s.displayRowX-34,rowY-5,s.displayRowX-8,rowY+s.lineThickness+5};
-            DrawTextW(dc,std::to_wstring(channel+1).c_str(),-1,&labelRect,
-                      DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
-
-            RECT guideRect{s.displayRowX,rowY,notesAreaRight,rowY+s.lineThickness};
-            const COLORREF lineColor = s.linesColor;
-            HBRUSH guideBrush = CreateSolidBrush(lineColor);
-            FillRect(dc,&guideRect,guideBrush);
-            DeleteObject(guideBrush);
-
-            // C markers are colored blocks integrated into each guide line.
-            // Their width follows the second NotePixelWH value, as specified for v0.02.
-            for (int guideNote=s.firstNote;guideNote<=s.lastNote;++guideNote) {
-                if (guideNote % 12 != 0) continue;
-                const int markerX = s.displayRowX +
-                    (guideNote-s.firstNote)*noteStep;
-                const COLORREF markerColor = (guideNote==60) ? s.middleCColor : s.octaveCColor;
-                RECT markerRect{markerX,rowY,markerX+s.notePixelH,rowY+s.lineThickness};
-                HBRUSH markerBrush = CreateSolidBrush(markerColor);
-                FillRect(dc,&markerRect,markerBrush);
-                DeleteObject(markerBrush);
-            }
-
-            const bool percussion = channel==9;
-            const int pixelW = percussion?s.percussionPixelW:s.notePixelW;
-            const int pixelH = percussion?s.percussionPixelH:s.notePixelH;
-            for (int note=s.firstNote;note<=s.lastNote;++note) {
-                const float velocity = g_channelNotes[channel][note].load(std::memory_order_relaxed);
-                const bool sustained = g_sustainHeld[channel][note].load(std::memory_order_relaxed);
-                if (velocity<=0.0f && !sustained) continue;
-                const int sharpShift = isSharp(note)
-                    ? (percussion?s.percussionSharpPixelShift:s.sharpPixelShift):0;
-                // Sharp notes keep their exact horizontal grid position and move upward,
-                // like the raised black keys of a piano keyboard.
-                const int x = s.displayRowX+(note-s.firstNote)*noteStep;
-                const int y = rowY-pixelH-sharpShift;
-                RECT pixelRect{x,y,x+pixelW,y+pixelH};
-                COLORREF color = noteColor(note,velocity,percussion);
-                if (sustained) color = dimSustainColor(color);
-                HBRUSH pixelBrush = CreateSolidBrush(color);
-                FillRect(dc,&pixelRect,pixelBrush);
-                DeleteObject(pixelBrush);
-                drawNotePitchBend(dc,pixelRect,
-                    g_pitchBend[channel].load(std::memory_order_relaxed));
+        if (self && (!self->staticBitmap_ || self->staticWidth_!=actualWidth || self->staticHeight_!=actualHeight)) {
+            if (self->staticBitmap_) DeleteObject(self->staticBitmap_);
+            self->staticBitmap_=CreateCompatibleBitmap(dc,actualWidth,actualHeight);
+            self->staticWidth_=actualWidth;
+            self->staticHeight_=actualHeight;
+            if (self->staticBitmap_) {
+                HDC staticDC=CreateCompatibleDC(dc);
+                HGDIOBJ oldBitmap=SelectObject(staticDC,self->staticBitmap_);
+                SetMapMode(staticDC,MM_ANISOTROPIC);
+                SetWindowExtEx(staticDC,referenceWidth,referenceHeight,nullptr);
+                SetViewportExtEx(staticDC,static_cast<int>(std::lround(referenceWidth*scaleX)),
+                                 static_cast<int>(std::lround(referenceHeight*scaleY)),nullptr);
+                SetWindowOrgEx(staticDC,0,0,nullptr);
+                SetViewportOrgEx(staticDC,0,0,nullptr);
+                drawStaticLayer(staticDC,s,referenceWidth,referenceHeight);
+                SelectObject(staticDC,oldBitmap);
+                DeleteDC(staticDC);
             }
         }
 
-        RECT titleRect=referenceArea;
-        titleRect.top=referenceHeight-s.footerY+10;
-        titleRect.bottom=referenceHeight-10;
-        SetTextColor(dc,s.appNameColor);
-        HFONT footerFont=CreateFontW(s.appNameFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,
-            DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,
-            DEFAULT_PITCH|FF_DONTCARE,L"Segoe UI");
-        HGDIOBJ oldFont=SelectObject(dc,footerFont);
-        DrawTextW(dc,L"MIDIPIXELS_VST  |  v0.08",-1,&titleRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
-        SelectObject(dc,oldFont);
-        DeleteObject(footerFont);
-
+        HDC backDC=CreateCompatibleDC(dc);
+        HBITMAP backBitmap=CreateCompatibleBitmap(dc,actualWidth,actualHeight);
+        HGDIOBJ oldBack=SelectObject(backDC,backBitmap);
+        
+        if (self && self->staticBitmap_) {
+            HDC staticDC=CreateCompatibleDC(dc);
+            HGDIOBJ oldStatic=SelectObject(staticDC,self->staticBitmap_);
+            BitBlt(backDC,0,0,actualWidth,actualHeight,staticDC,0,0,SRCCOPY);
+            SelectObject(staticDC,oldStatic);
+            DeleteDC(staticDC);
+        } else {
+            RECT fill{0,0,actualWidth,actualHeight};
+            FillRect(backDC,&fill,static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH)));
+        }
+        SetMapMode(backDC,MM_ANISOTROPIC);
+        SetWindowExtEx(backDC,referenceWidth,referenceHeight,nullptr);
+        SetViewportExtEx(backDC,static_cast<int>(std::lround(referenceWidth*scaleX)),
+                         static_cast<int>(std::lround(referenceHeight*scaleY)),nullptr);
+        SetWindowOrgEx(backDC,0,0,nullptr);
+        SetViewportOrgEx(backDC,0,0,nullptr);
+        drawDynamicLayer(backDC,s);
+        SetMapMode(backDC,MM_TEXT);
+        BitBlt(dc,0,0,actualWidth,actualHeight,backDC,0,0,SRCCOPY);
+        SelectObject(backDC,oldBack);
+        DeleteObject(backBitmap);
+        DeleteDC(backDC);
         EndPaint(hwnd,&paint);
         return 0;
     }
+    if (message==WM_NCDESTROY && self) { SetWindowLongPtrW(hwnd,GWLP_USERDATA,0); }
     if (message==WM_ERASEBKGND) return 1;
     return DefWindowProcW(hwnd,message,wParam,lParam);
 }

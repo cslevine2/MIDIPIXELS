@@ -37,21 +37,50 @@ tresult PLUGIN_API TestProcessor::process(ProcessData& data) {
                 const int note = event.noteOn.pitch;
                 if (channel >= 0 && channel < 16 && note >= 0 && note < 128) {
                     const float velocity = event.noteOn.velocity;
+                    g_sustainHeld[channel][note].store(false, std::memory_order_relaxed);
                     g_channelNotes[channel][note].store(
                         velocity > 0.0f ? velocity : 0.0f, std::memory_order_relaxed);
                 }
             } else if (event.type == Event::kNoteOffEvent) {
                 const int channel = event.noteOff.channel;
                 const int note = event.noteOff.pitch;
-                if (channel >= 0 && channel < 16 && note >= 0 && note < 128)
-                    g_channelNotes[channel][note].store(0.0f, std::memory_order_relaxed);
+                if (channel >= 0 && channel < 16 && note >= 0 && note < 128) {
+                    if (g_sustain[channel].load(std::memory_order_relaxed)) {
+                        g_sustainHeld[channel][note].store(true, std::memory_order_relaxed);
+                    } else {
+                        g_sustainHeld[channel][note].store(false, std::memory_order_relaxed);
+                        g_channelNotes[channel][note].store(0.0f, std::memory_order_relaxed);
+                    }
+                }
             } else if (event.type == Event::kLegacyMIDICCOutEvent) {
                 const int channel = event.midiCCOut.channel;
                 const int controller = event.midiCCOut.controlNumber;
-                if (channel >= 0 && channel < 16 &&
-                    (controller == 120 || controller == 123)) {
-                    for (auto& note : g_channelNotes[channel])
-                        note.store(0.0f, std::memory_order_relaxed);
+                if (channel < 0 || channel >= 16)
+                    continue;
+
+                if (controller == kCtrlSustainOnOff) {
+                    const bool sustainOn = event.midiCCOut.value >= 65;
+                    const bool wasOn = g_sustain[channel].exchange(
+                        sustainOn, std::memory_order_relaxed);
+                    if (wasOn && !sustainOn) {
+                        for (int note = 0; note < 128; ++note) {
+                            if (g_sustainHeld[channel][note].exchange(
+                                    false, std::memory_order_relaxed))
+                                g_channelNotes[channel][note].store(
+                                    0.0f, std::memory_order_relaxed);
+                        }
+                    }
+                } else if (controller == kPitchBend) {
+                    const int bend14 = (static_cast<int>(event.midiCCOut.value2 & 0x7f) << 7) |
+                                       static_cast<int>(event.midiCCOut.value & 0x7f);
+                    g_pitchBend[channel].store(bend14 - 8192, std::memory_order_relaxed);
+                } else if (controller == kCtrlAllSoundsOff ||
+                           controller == kCtrlAllNotesOff) {
+                    for (int note = 0; note < 128; ++note) {
+                        g_sustainHeld[channel][note].store(false, std::memory_order_relaxed);
+                        g_channelNotes[channel][note].store(0.0f, std::memory_order_relaxed);
+                    }
+                    g_sustain[channel].store(false, std::memory_order_relaxed);
                 }
             }
         }

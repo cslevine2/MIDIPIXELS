@@ -34,7 +34,7 @@ tresult PLUGIN_API TestController::initialize(FUnknown* context) {
 
 IPlugView* PLUGIN_API TestController::createView(FIDString name) {
     if (FIDStringsEqual(name, Vst::ViewType::kEditor))
-        return new TestView();
+        return new TestView(editorWidth_, editorHeight_);
     return nullptr;
 }
 

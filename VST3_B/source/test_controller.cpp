@@ -18,22 +18,28 @@ tresult PLUGIN_API TestController::getState(IBStream* state) {
     if (!state)
         return kInvalidArgument;
 
-    const tresult baseResult = EditControllerEx1::getState(state);
-    if (baseResult != kResultOk)
-        return baseResult;
-
-    // Persist the editor geometry in the controller state stored by the host project.
-    struct EditorState {
+    // Own versioned controller state. EditControllerEx1 does not implement
+    // state serialization; do not delegate to its kNotImplemented stub.
+    struct PluginState {
         int32 magic;
+        int32 version;
+        int32 flags;
         int32 width;
         int32 height;
+        int32 percussionColor;
     };
-    constexpr int32 kEditorStateMagic = 0x4D505831; // "MPX1"
-    const EditorState editorState{kEditorStateMagic, editorWidth_, editorHeight_};
+    constexpr int32 kStateMagic = 0x4D505832; // "MPX2"
+    constexpr int32 kHasGeometry = 1;
+    constexpr int32 kHasPercussionColor = 2;
+    const PluginState saved{
+        kStateMagic, 2, kHasGeometry | kHasPercussionColor,
+        editorWidth_, editorHeight_, percussionColor_
+    };
     int32 written = 0;
-    return state->write(const_cast<EditorState*>(&editorState),
-                        static_cast<int32>(sizeof(editorState)), &written) == kResultOk &&
-                   written == static_cast<int32>(sizeof(editorState))
+    const tresult result = state->write(
+        const_cast<PluginState*>(&saved),
+        static_cast<int32>(sizeof(saved)), &written);
+    return result == kResultOk && written == static_cast<int32>(sizeof(saved))
         ? kResultOk : kResultFalse;
 }
 
@@ -41,27 +47,45 @@ tresult PLUGIN_API TestController::setState(IBStream* state) {
     if (!state)
         return kInvalidArgument;
 
-    const tresult baseResult = EditControllerEx1::setState(state);
-    if (baseResult != kResultOk)
-        return baseResult;
+    int32 magic = 0;
+    int32 bytesRead = 0;
+    if (state->read(&magic, sizeof(magic), &bytesRead) != kResultOk ||
+        bytesRead != sizeof(magic))
+        return kResultOk; // Empty/unknown state: keep INI-derived defaults.
 
-    struct EditorState {
-        int32 magic;
+    constexpr int32 kStateMagicV1 = 0x4D505831; // "MPX1"
+    constexpr int32 kStateMagicV2 = 0x4D505832; // "MPX2"
+    if (magic == kStateMagicV1) {
+        struct LegacyEditorState { int32 width; int32 height; } legacy{};
+        bytesRead = 0;
+        if (state->read(&legacy, sizeof(legacy), &bytesRead) == kResultOk &&
+            bytesRead == sizeof(legacy)) {
+            if (legacy.width >= 320 && legacy.width <= 8192) editorWidth_ = legacy.width;
+            if (legacy.height >= 180 && legacy.height <= 8192) editorHeight_ = legacy.height;
+        }
+        return kResultOk;
+    }
+    if (magic != kStateMagicV2)
+        return kResultOk;
+
+    struct PluginStateTail {
+        int32 version;
+        int32 flags;
         int32 width;
         int32 height;
-    };
-    constexpr int32 kEditorStateMagic = 0x4D505831; // "MPX1"
-    EditorState editorState{};
-    int32 bytesRead = 0;
-    if (state->read(&editorState, static_cast<int32>(sizeof(editorState)),
-                    &bytesRead) == kResultOk &&
-        bytesRead == static_cast<int32>(sizeof(editorState)) &&
-        editorState.magic == kEditorStateMagic &&
-        editorState.width >= 320 && editorState.width <= 8192 &&
-        editorState.height >= 180 && editorState.height <= 8192) {
-        editorWidth_ = editorState.width;
-        editorHeight_ = editorState.height;
+        int32 percussionColor;
+    } saved{};
+    bytesRead = 0;
+    if (state->read(&saved, sizeof(saved), &bytesRead) != kResultOk ||
+        bytesRead != sizeof(saved) || saved.version != 2)
+        return kResultOk;
+
+    if ((saved.flags & 1) != 0) {
+        if (saved.width >= 320 && saved.width <= 8192) editorWidth_ = saved.width;
+        if (saved.height >= 180 && saved.height <= 8192) editorHeight_ = saved.height;
     }
+    if ((saved.flags & 2) != 0)
+        percussionColor_ = saved.percussionColor;
     return kResultOk;
 }
 
@@ -70,7 +94,7 @@ tresult PLUGIN_API TestController::initialize(FUnknown* context) {
     if (result != kResultOk)
         return result;
 
-    // VST3 hosts translate incoming MIDI controllers into parameter changes.
+    // First-instance fallback: read the INI once. Host-restored state, when present, overrides it.\n    percussionColor_ = getIniPercussionColor();\n\n    // VST3 hosts translate incoming MIDI controllers into parameter changes.
     // Keep one parameter per MIDI channel so all 16 channels remain independent.
     for (int32 channel = 0; channel < 16; ++channel) {
         const int32 sustainId = kSustainParamBase + channel;
@@ -87,7 +111,7 @@ tresult PLUGIN_API TestController::initialize(FUnknown* context) {
 
 IPlugView* PLUGIN_API TestController::createView(FIDString name) {
     if (FIDStringsEqual(name, Vst::ViewType::kEditor))
-        return new TestView(editorWidth_, editorHeight_);
+        return new TestView(editorWidth_, editorHeight_, percussionColor_);
     return nullptr;
 }
 

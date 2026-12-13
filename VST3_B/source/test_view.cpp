@@ -256,7 +256,7 @@ void drawStaticLayer(HDC dc, const Settings& s, int referenceWidth, int referenc
     swprintf_s(dateText,L"%04d %02d %02d",year,month,day);
 
     DrawTextW(dc,L"MIDIPIXELS_VST",-1,&nameRect,DT_LEFT|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS);
-    DrawTextW(dc,L"v0.1.01",-1,&versionRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
+    DrawTextW(dc,L"v0.1.02",-1,&versionRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
     DrawTextW(dc,dateText,-1,&dateRect,DT_CENTER|DT_VCENTER|DT_SINGLELINE);
     DrawTextW(dc,L"cslevine & IA",-1,&authorRect,DT_RIGHT|DT_VCENTER|DT_SINGLELINE);
     SelectObject(dc,oldFont);
@@ -280,7 +280,7 @@ void drawDynamicLayer(HDC dc, const Settings& s) {
             const int x = s.displayRowX+(note-s.firstNote)*s.notePixelW;
             const int y = rowY-pixelH-sharpShift;
             RECT pixelRect{x,y,x+pixelW,y+pixelH};
-            COLORREF color = noteColor(note,velocity,percussion);
+            COLORREF color = noteColor(note,velocity,percussion,s);
             if (sustained) color = dimSustainColor(color);
             HBRUSH pixelBrush = CreateSolidBrush(color);
             FillRect(dc,&pixelRect,pixelBrush);

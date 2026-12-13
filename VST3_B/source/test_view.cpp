@@ -161,8 +161,7 @@ COLORREF scaleColor(COLORREF color, float brightness) {
     return RGB(r,g,b);
 }
 
-COLORREF noteColor(int note, float velocity, bool percussion) {
-    const auto& s = settings();
+COLORREF noteColor(int note, float velocity, bool percussion, const Settings& s) {
     if (percussion) return s.percussionColor;
     const float v = std::clamp(velocity,0.0f,1.0f);
     const float curve = std::pow(v,s.velocityCurve);
@@ -292,8 +291,13 @@ void drawDynamicLayer(HDC dc, const Settings& s) {
 }
 
 namespace Steinberg {
-TestView::TestView(int32& savedWidth, int32& savedHeight)
-    : CPluginView(), savedWidth_(savedWidth), savedHeight_(savedHeight) {
+int32 getIniPercussionColor() {
+    return static_cast<int32>(settings().percussionColor);
+}
+
+TestView::TestView(int32& savedWidth, int32& savedHeight, int32& savedPercussionColor)
+    : CPluginView(), savedWidth_(savedWidth), savedHeight_(savedHeight),
+      savedPercussionColor_(savedPercussionColor) {
     const auto& s = settings();
     const int visibleNotes = s.lastNote - s.firstNote + 1;
     const int defaultViewWidth = s.displayRowX + s.notePixelW * visibleNotes + kRightMargin;
@@ -426,7 +430,8 @@ LRESULT CALLBACK TestView::windowProc(HWND hwnd,UINT message,WPARAM wParam,LPARA
         GetClientRect(hwnd,&area);
         const int actualWidth=(std::max)(1,static_cast<int>(area.right-area.left));
         const int actualHeight=(std::max)(1,static_cast<int>(area.bottom-area.top));
-        const auto& s=settings();
+        Settings s=settings();
+        s.percussionColor=static_cast<COLORREF>(self ? self->savedPercussionColor_ : RGB(255,255,255));
         const int referenceWidth=s.displayRowX+(s.lastNote-s.firstNote+1)*s.notePixelW+kRightMargin;
         const int referenceHeight=s.displayRowY+16*(s.lineThickness+s.interlinesH)+s.footerY;
         const double scaleX=static_cast<double>(actualWidth)/referenceWidth;

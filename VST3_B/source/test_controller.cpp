@@ -94,7 +94,10 @@ tresult PLUGIN_API TestController::initialize(FUnknown* context) {
     if (result != kResultOk)
         return result;
 
-    // First-instance fallback: read the INI once. Host-restored state, when present, overrides it.\n    percussionColor_ = getIniPercussionColor();\n\n    // VST3 hosts translate incoming MIDI controllers into parameter changes.
+    // First-instance fallback: read the INI once. Host-restored state, when present, overrides it.
+    percussionColor_ = getIniPercussionColor();
+
+    // VST3 hosts translate incoming MIDI controllers into parameter changes.
     // Keep one parameter per MIDI channel so all 16 channels remain independent.
     for (int32 channel = 0; channel < 16; ++channel) {
         const int32 sustainId = kSustainParamBase + channel;

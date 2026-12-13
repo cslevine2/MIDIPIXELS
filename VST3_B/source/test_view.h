@@ -2,7 +2,11 @@
 // v0.09: static interface is cached; only live MIDI data is redrawn.
 // Cache lifetime is scoped to this editor instance.
 #include "public.sdk/source/common/pluginview.h"
-#include <windows.h>\n\nnamespace Steinberg { int32 getIniPercussionColor(); }
+#include <windows.h>
+
+namespace Steinberg { int32 getIniPercussionColor(); }
+
+namespace Steinberg { int32 getIniPercussionColor(); }
 
 namespace Steinberg {
 class TestView final : public CPluginView {
@@ -20,7 +24,9 @@ private:
     static constexpr int kMinimumWidth = 320;
     static constexpr int kMinimumHeight = 180;
     int32& savedWidth_;
-    int32& savedHeight_;\n    int32& savedPercussionColor_;
+    int32& savedHeight_;
+    int32& savedPercussionColor_;
+    int32& savedPercussionColor_;
     int width_ = 640;
     int height_ = 360;
     HWND window_ = nullptr;

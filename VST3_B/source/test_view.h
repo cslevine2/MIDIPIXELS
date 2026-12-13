@@ -6,8 +6,6 @@
 
 namespace Steinberg { int32 getIniPercussionColor(); }
 
-namespace Steinberg { int32 getIniPercussionColor(); }
-
 namespace Steinberg {
 class TestView final : public CPluginView {
 public:
@@ -25,7 +23,6 @@ private:
     static constexpr int kMinimumHeight = 180;
     int32& savedWidth_;
     int32& savedHeight_;
-    int32& savedPercussionColor_;
     int32& savedPercussionColor_;
     int width_ = 640;
     int height_ = 360;

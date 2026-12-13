@@ -24,7 +24,7 @@ private:
     // Keep the editor dimensions in the controller, which survives editor close/reopen.
     int32 editorWidth_ = 0;
     int32 editorHeight_ = 0;
-    int32 percussionColor_ = static_cast<int32>(RGB(255, 255, 255));
+    int32 percussionColor_ = static_cast<int32>(0x00FFFFFF);
     int32 percussionColor_ = static_cast<int32>(RGB(255, 255, 255));
 };
 }

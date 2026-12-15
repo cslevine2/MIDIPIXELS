@@ -6,7 +6,7 @@
 // ============================================================
 
 #define WIN32_LEAN_AND_MEAN
-/* v1.012: configurable windowed interline spacing. */
+/* v1.014: CC85 selects per-channel/per-track pitchbend semitone range. */
 /* v1.010a: horizontal note geometry uses one NotePixelW unit per MIDI note. */
 #include <windows.h>
 #include <objidl.h>
@@ -30,7 +30,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.013");
+static const TCHAR VERSION[] = _T("v1.014");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -71,7 +71,8 @@ static std::vector<std::vector<int>> g_trackVelocity,g_trackPercussionVelocity;
 static std::vector<std::vector<int>> g_trackNoteChannel;
 static std::vector<std::vector<unsigned long long>> g_trackNoteDisplayUntil;
 static std::vector<std::vector<int>> g_trackNoteDisplayVelocity;
-static std::vector<int> g_trackExpression,g_trackPan;
+static std::vector<int> g_trackExpression,g_trackPan,g_trackCC85;
+static std::vector<unsigned char> g_trackCC85Seen;
 static COLORREF g_verticalPanCenterLine=RGB(110,100,75);
 static COLORREF g_midiLinearControlsColor=RGB(205,150,55);
 static bool g_trackMode=false;
@@ -79,7 +80,10 @@ static COLORREF g_percussionColor=RGB(230,110,190);
 static int g_velocity[MIDI_CHANNELS][MIDI_NOTES] = {};
 static int g_pitchBend[MIDI_CHANNELS] = {}; // MIDI Pitch Bend: -8192..+8191
 static bool g_pitchBendDisplay = true;
-static int g_pitchBendRange = 20; // Maximum indicator length in pixels
+static int g_pitchBendRange = 20; // Legacy setting retained for compatibility
+static int g_pitchbendMPE = 12;
+static int g_channelCC85[MIDI_CHANNELS] = {};
+static unsigned char g_channelCC85Seen[MIDI_CHANNELS] = {};
 static COLORREF g_noteColors[12] = {
  RGB(232,222,90), RGB(207,207,134), RGB(70,70,70), RGB(173,53,53),
  RGB(212,92,53), RGB(210,222,222), RGB(101,133,195), RGB(30,65,133),
@@ -321,6 +325,9 @@ static void LoadColorPalette() {
  g_pitchBendRange=GetIniIntAnySection(_T("pitchbendrange"),20);
  if(g_pitchBendRange<0)g_pitchBendRange=0;
  if(g_pitchBendRange>200)g_pitchBendRange=200;
+ g_pitchbendMPE=GetIniIntAnySection(_T("PitchbendMPE"),12);
+ if(g_pitchbendMPE<0)g_pitchbendMPE=0;
+ if(g_pitchbendMPE>127)g_pitchbendMPE=127;
  int minimum=GetIniIntAnySection(_T("VelocityMinimumPercent"),10);
  if(minimum<0)minimum=0; if(minimum>100)minimum=100;
  g_velocityMinimum=minimum/100.0;
@@ -341,7 +348,7 @@ static void LoadColorPalette() {
  if(g_fullScreenOndePixelShift>64)g_fullScreenOndePixelShift=64;
  g_ondePitchbendMPE=GetIniIntAnySection(_T("OndePitchbendMPE"),36);
  if(g_ondePitchbendMPE<0)g_ondePitchbendMPE=0;
- if(g_ondePitchbendMPE>96)g_ondePitchbendMPE=96;
+ if(g_ondePitchbendMPE>127)g_ondePitchbendMPE=127;
  g_ondeMinimumExpression=GetIniIntAnySection(_T("OndeMinimumExpression"),0);
  if(g_ondeMinimumExpression<0)g_ondeMinimumExpression=0;
  if(g_ondeMinimumExpression>126)g_ondeMinimumExpression=126;
@@ -647,6 +654,8 @@ static void ClearPlayback() {
     memset(g_noteDisplayUntil,0,sizeof(g_noteDisplayUntil));
     memset(g_noteDisplayVelocity,0,sizeof(g_noteDisplayVelocity));
     memset(g_pitchBend,0,sizeof(g_pitchBend));
+    memset(g_channelCC85,0,sizeof(g_channelCC85));memset(g_channelCC85Seen,0,sizeof(g_channelCC85Seen));
+    std::fill(g_trackCC85.begin(),g_trackCC85.end(),0);std::fill(g_trackCC85Seen.begin(),g_trackCC85Seen.end(),0);
     for(int ch=0;ch<MIDI_CHANNELS;++ch)SendMidiShort((unsigned char)(0xE0|ch),0,64);
     std::fill(g_trackExpression.begin(),g_trackExpression.end(),127);
     std::fill(g_trackPan.begin(),g_trackPan.end(),64);
@@ -855,6 +864,7 @@ static bool LoadMidiFile(const TCHAR* path) {
     g_trackPercussionVelocity.assign(g_tracks.size(),std::vector<int>(MIDI_NOTES,0));
     g_trackExpression.assign(g_tracks.size(),127);
     g_trackPan.assign(g_tracks.size(),64);
+    g_trackCC85.assign(g_tracks.size(),0);g_trackCC85Seen.assign(g_tracks.size(),0);
     g_midiText.swap(midiText);
     g_infoScroll=0;
     memset(g_initialProgram, 0, sizeof(g_initialProgram));
@@ -997,6 +1007,7 @@ static void AdvancePlayback(HWND hwnd) {
             if(e.a==64){bool on=e.b>=65;if(g_sustain[e.channel]&&!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)if(g_sustainHeld[e.channel][n]){g_sustainHeld[e.channel][n]=0;g_noteDisplayUntil[e.channel][n]=0;if(g_miniMode){int mt=MiniScreenTop();int my=mt+1+(MIDI_CHANNELS-1-e.channel)*2;int mx=MINI_SCREEN_X+1+n;RECT mr={mx,my,mx+1,my+1};InvalidateRect(hwnd,&mr,FALSE);}else if(!g_trackMode){RECT nr=NoteRect(e.channel,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackSustainHeld[tr][n]&&g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;g_trackNoteDisplayUntil[tr][n]=0;g_trackNoteChannel[tr][n]=-1;if(!g_miniMode&&g_trackMode){RECT nr=NoteRect((int)tr,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}}else if(!g_sustain[e.channel]&&on)g_sustain[e.channel]=1;}
             if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11)g_trackExpression[e.track]=e.b;
             if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10){g_trackPan[e.track]=e.b;RECT cr={22,DisplayRowY(e.track)-7,82,DisplayRowY(e.track)+9};InvalidateRect(hwnd,&cr,FALSE);}
+            if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}RECT rr={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&rr,FALSE);}
         } else if (e.type == 6) {
             SendMidiShort((unsigned char)(0xE0 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
             int bend=((e.b&0x7f)<<7)|(e.a&0x7f);
@@ -1074,7 +1085,7 @@ static void SeekPlaybackToUsec(HWND hwnd, unsigned long long target) {
         if(e.type==1){g_active[e.channel][e.a]=1;g_sustainHeld[e.channel][e.a]=0;g_velocity[e.channel][e.a]=e.b;g_noteDisplayUntil[e.channel][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_noteDisplayVelocity[e.channel][e.a]=e.b;if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackNoteChannel[e.track][e.a]=e.channel;g_trackSustainHeld[e.track][e.a]=0;g_trackNoteDisplayUntil[e.track][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_trackNoteDisplayVelocity[e.track][e.a]=e.b;if(e.channel==9){g_trackPercussionActive[e.track][e.a]=1;g_trackPercussionVelocity[e.track][e.a]=e.b;}else{g_trackActive[e.track][e.a]=1;g_trackVelocity[e.track][e.a]=e.b;}}}
         else if(e.type==0){g_active[e.channel][e.a]=0;g_velocity[e.channel][e.a]=0;if(g_sustain[e.channel])g_sustainHeld[e.channel][e.a]=1;if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackSustainHeld[e.track][e.a]=g_sustain[e.channel]?1:0;g_trackActive[e.track][e.a]=0;g_trackPercussionActive[e.track][e.a]=0;g_trackVelocity[e.track][e.a]=0;g_trackPercussionVelocity[e.track][e.a]=0;if(target>=g_trackNoteDisplayUntil[e.track][e.a])g_trackNoteChannel[e.track][e.a]=-1;}}
         else if (e.type == 2) g_program[e.channel] = e.a;
-        else if (e.type == 5) { SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); if(e.a==64){bool on=e.b>=65;if(!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)g_sustainHeld[e.channel][n]=0;for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;if(target>=g_trackNoteDisplayUntil[tr][n])g_trackNoteChannel[tr][n]=-1;}}else g_sustain[e.channel]=1;} if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11)g_trackExpression[e.track]=e.b; if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10)g_trackPan[e.track]=e.b; }
+        else if (e.type == 5) { SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); if(e.a==64){bool on=e.b>=65;if(!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)g_sustainHeld[e.channel][n]=0;for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;if(target>=g_trackNoteDisplayUntil[tr][n])g_trackNoteChannel[tr][n]=-1;}}else g_sustain[e.channel]=1;} if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11)g_trackExpression[e.track]=e.b; if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10)g_trackPan[e.track]=e.b; if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}} }
         else if (e.type == 6) { SendMidiShort((unsigned char)(0xE0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); int bend=((e.b&0x7f)<<7)|(e.a&0x7f); g_pitchBend[e.channel]=bend-8192; }
         else if (e.type == 3) g_currentTempo = (unsigned int)e.a;
         else if (e.type == 4) { g_currentTimeNumerator = (unsigned char)e.a; g_currentTimeDenominatorPower = (unsigned char)e.b; }
@@ -1176,12 +1187,17 @@ static void FillEllipseColor(HDC dc,RECT r,COLORREF color){
     Ellipse(dc,r.left,r.top,r.right,r.bottom);
     SelectObject(dc,oldPen);SelectObject(dc,oldBrush);DeleteObject(brush);
 }
-static int OndePitchbendShiftPixels(int bend){
-    long long numerator=(long long)bend*(long long)g_ondePitchbendMPE*(long long)ActiveNotePixelW();
+static int EffectivePitchbendMPE(int channel,int track,bool onde){
+    if(g_trackMode&&track>=0&&(size_t)track<g_trackCC85Seen.size()&&g_trackCC85Seen[track])return g_trackCC85[track];
+    if(!g_trackMode&&channel>=0&&channel<MIDI_CHANNELS&&g_channelCC85Seen[channel])return g_channelCC85[channel];
+    return onde?g_ondePitchbendMPE:g_pitchbendMPE;
+}
+static int PitchbendShiftPixels(int bend,int semitones){
+    long long numerator=(long long)bend*(long long)semitones*(long long)ActiveNotePixelW();
     return (int)(numerator/8192LL);
 }
-static void DrawOndePitchbend(HDC dc,const RECT& baseRect,int bend,RECT& movedRect){
-    int shift=OndePitchbendShiftPixels(bend);
+static void DrawOndePitchbend(HDC dc,const RECT& baseRect,int bend,int semitones,RECT& movedRect){
+    int shift=PitchbendShiftPixels(bend,semitones);
     movedRect=baseRect;movedRect.left+=shift;movedRect.right+=shift;
     int y=baseRect.top+(baseRect.bottom-baseRect.top)/2;
     int x0=baseRect.left+(baseRect.right-baseRect.left)/2;
@@ -1534,9 +1550,9 @@ static void DrawWindowButtonFrame(HDC dc,RECT r,COLORREF color) {
     Rectangle(dc,r.left,r.top,r.right,r.bottom);
     SelectObject(dc,oldBrush);SelectObject(dc,oldPen);DeleteObject(pen);
 }
-static void DrawNotePitchBend(HDC dc,const RECT& noteRect,int bend) {
-    if(!g_pitchBendDisplay||g_pitchBendRange<=0||bend==0)return;
-    int length=(int)((long long)bend*g_pitchBendRange/8192);
+static void DrawNotePitchBend(HDC dc,const RECT& noteRect,int bend,int semitones) {
+    if(!g_pitchBendDisplay||semitones<=0||bend==0)return;
+    int length=PitchbendShiftPixels(bend,semitones);
     if(length==0)return;
     int anchor=noteRect.left;
     int x1=length<0?anchor+length:anchor;
@@ -1642,8 +1658,8 @@ TCHAR measureValue[64]={};
       if(g_loaded&&g_channelUsed[ch]){if(ch==9)lstrcpyn(p,_T("RYTHME"),16);else _stprintf_s(p,_T("%03d"),g_program[ch]+1);}
       if(p[0])Txt(dc,72,y-5,p,g_instrumentFontColorOverride?g_instrumentFontColor:RGB(160,170,195),10);
       if(ch!=9&&g_loaded&&g_channelUsed[ch]&&g_programNames[g_program[ch]][0]){RECT nr={106,y-7,timelineX-7,y+9};TxtClipped(dc,nr,g_programNames[g_program[ch]],g_instrumentFontColorOverride?g_instrumentFontColor:RGB(205,210,225),g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize);}
-      if(!g_loaded)continue;for(int n=0;n<MIDI_NOTES;++n)if(g_active[ch][n]||g_sustainHeld[ch][n]||g_noteDisplayUntil[ch][n]>g_elapsedUsec){int vel=g_active[ch][n]?g_velocity[ch][n]:g_noteDisplayVelocity[ch][n];RECT nr=NoteRect(ch,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;COLORREF nc=ch==9?ColorForPercussion(vel):ColorForNote(n,vel);if(g_sustainHeld[ch][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}}
-    else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowY(tr);bool onde=IsOndeMartenotTrack(tr);RECT vr={24,y-2,24+(24*g_trackExpression[tr])/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=onde?ColorForOndeExpression(g_trackExpression[tr]):ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);int ch=g_trackNoteChannel[tr][n];if(onde){RECT moved=nr;if(ch>=0&&ch<MIDI_CHANNELS)DrawOndePitchbend(dc,nr,g_pitchBend[ch],moved);FillEllipseColor(dc,moved,nc);}else{FillRectColor(dc,nr,nc);if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}}}
+      if(!g_loaded)continue;for(int n=0;n<MIDI_NOTES;++n)if(g_active[ch][n]||g_sustainHeld[ch][n]||g_noteDisplayUntil[ch][n]>g_elapsedUsec){int vel=g_active[ch][n]?g_velocity[ch][n]:g_noteDisplayVelocity[ch][n];RECT nr=NoteRect(ch,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;COLORREF nc=ch==9?ColorForPercussion(vel):ColorForNote(n,vel);if(g_sustainHeld[ch][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,-1,false));}}}
+    else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowY(tr);bool onde=IsOndeMartenotTrack(tr);RECT vr={24,y-2,24+(24*g_trackExpression[tr])/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=onde?ColorForOndeExpression(g_trackExpression[tr]):ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);int ch=g_trackNoteChannel[tr][n];if(onde){RECT moved=nr;if(ch>=0&&ch<MIDI_CHANNELS)DrawOndePitchbend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,true),moved);FillEllipseColor(dc,moved,nc);}else{FillRectColor(dc,nr,nc);if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false));}}}}
     int barY = cr.bottom - g_footerHeight;
     RECT progressFill = { 0, barY + 2, ProgressWidth(cr.right), barY + g_progressHeight - 2 };
     RECT visibleFill;

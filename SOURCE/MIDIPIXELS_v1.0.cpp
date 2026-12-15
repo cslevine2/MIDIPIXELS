@@ -6,7 +6,7 @@
 // ============================================================
 
 #define WIN32_LEAN_AND_MEAN
-/* v1.010d: Onde Martenot ball brightness follows track CC11 expression. */
+/* v1.012: configurable windowed interline spacing. */
 /* v1.010a: horizontal note geometry uses one NotePixelW unit per MIDI note. */
 #include <windows.h>
 #include <objidl.h>
@@ -30,7 +30,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.010d");
+static const TCHAR VERSION[] = _T("v1.012");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -108,6 +108,7 @@ static int g_percuSharpPixelShift=1,g_fullScreenPercuSharpPixelShift=1;
 static COLORREF g_bottomTextsFontColor=RGB(205,210,225);static bool g_bottomTextsFontColorOverride=false;
 static int g_fullScreenNotePixelW=8,g_fullScreenNotePixelH=8;
 static int g_fullScreenLineThickness=2,g_fullScreenInterlinesH=24,g_fullScreenSharpPixelShift=1;
+static int g_interlinesH=13;
 static int g_displayRowY=34,g_fullScreenDisplayRowY=34;
 static int g_firstVisibleNote = 12;
 static int g_lastVisibleNote = 115;
@@ -448,6 +449,7 @@ static void LoadInterfaceColors() {
     g_displayRowY=GetIniIntAnySection(_T("DisplayRowY"),34);if(g_displayRowY<0)g_displayRowY=0;if(g_displayRowY>4000)g_displayRowY=4000;
     g_fullScreenLineThickness=GetIniIntAnySection(_T("FullScreen_LineThickness"),2);if(g_fullScreenLineThickness<1)g_fullScreenLineThickness=1;if(g_fullScreenLineThickness>128)g_fullScreenLineThickness=128;
     g_fullScreenInterlinesH=GetIniIntAnySection(_T("FullScreen_InterlinesH"),24);if(g_fullScreenInterlinesH<1)g_fullScreenInterlinesH=1;if(g_fullScreenInterlinesH>100)g_fullScreenInterlinesH=100;
+    g_interlinesH=GetIniIntAnySection(_T("InterlinesH"),13);if(g_interlinesH<1)g_interlinesH=1;if(g_interlinesH>100)g_interlinesH=100;
     g_fullScreenSharpPixelShift=GetIniIntAnySection(_T("FullScreen_SharpPixelShift"),1);if(g_fullScreenSharpPixelShift<0)g_fullScreenSharpPixelShift=0;if(g_fullScreenSharpPixelShift>16)g_fullScreenSharpPixelShift=16;
     g_sharpPixelShift = GetIniIntAnySection(_T("SharpPixelShift"),1);
     if(g_sharpPixelShift<0)g_sharpPixelShift=0;
@@ -889,7 +891,7 @@ static int NotePixelX(int note, int clientWidth) {
     return timelineX + (note - g_firstVisibleNote) * ActiveNotePixelW();
 }
 static int DisplayRowCount(){return(g_trackMode&&g_loaded&&!g_tracks.empty())?(int)g_tracks.size():MIDI_CHANNELS;}
-static int DisplayRowStep(){return g_fullscreen?(g_fullScreenLineThickness+g_fullScreenInterlinesH):18;}
+static int DisplayRowStep(){return g_fullscreen?(g_fullScreenLineThickness+g_fullScreenInterlinesH):(g_lineThickness+g_interlinesH);}
 static int ActiveLineThickness(){return g_fullscreen?g_fullScreenLineThickness:g_lineThickness;}
 static int ActiveSharpPixelShift(){return g_fullscreen?g_fullScreenSharpPixelShift:g_sharpPixelShift;}
 static int ActiveNotePixelW(){return g_fullscreen?g_fullScreenNotePixelW:g_notePixelW;}
@@ -1493,7 +1495,7 @@ static void ToggleMiniMode(HWND hwnd) {
 }
 static void AdjustWindowForDisplay(HWND hwnd){
  if(!hwnd||g_fullscreen)return;RECT wr,cr;GetWindowRect(hwnd,&wr);GetClientRect(hwnd,&cr);int rows=DisplayRowCount();if(rows<16)rows=16;
- int wantedClient=34+rows*18+160,wanted=(wr.bottom-wr.top)+(wantedClient-cr.bottom),maxH=GetSystemMetrics(SM_CYSCREEN)-60;if(wanted>maxH)wanted=maxH;int current=wr.bottom-wr.top;if(wanted<current)wanted=current;
+ int wantedClient=34+rows*DisplayRowStep()+160,wanted=(wr.bottom-wr.top)+(wantedClient-cr.bottom),maxH=GetSystemMetrics(SM_CYSCREEN)-60;if(wanted>maxH)wanted=maxH;int current=wr.bottom-wr.top;if(wanted<current)wanted=current;
  if(wanted!=current)SetWindowPos(hwnd,NULL,wr.left,wr.top,wr.right-wr.left,wanted,SWP_NOZORDER|SWP_NOACTIVATE);
 }
 static void DestroyBackBuffer() {

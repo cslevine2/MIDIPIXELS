@@ -98,6 +98,7 @@ static int g_sharpPixelShift = 1;
 static int g_notePixelW = 4, g_notePixelH = 6;
 static COLORREF g_ondeMartenotColor = RGB(255,255,255);
 static int g_ondePixelDiameter = 8;
+static int g_ondePixelShift = 0;
 static int g_fullScreenOndePixelDiameter = 8;
 static int g_ondePitchbendMPE = 36;
 static int g_ondeMinimumExpression = 0;
@@ -327,6 +328,9 @@ static void LoadColorPalette() {
  g_ondePixelDiameter=GetIniIntAnySection(_T("OndePixelDiameter"),8);
  if(g_ondePixelDiameter<2)g_ondePixelDiameter=2;
  if(g_ondePixelDiameter>64)g_ondePixelDiameter=64;
+ g_ondePixelShift=GetIniIntAnySection(_T("OndePixelShift"),0);
+ if(g_ondePixelShift<-64)g_ondePixelShift=-64;
+ if(g_ondePixelShift>64)g_ondePixelShift=64;
  g_fullScreenOndePixelDiameter=GetIniIntAnySection(_T("FullScreen_OndePixelDiameter"),g_ondePixelDiameter);
  if(g_fullScreenOndePixelDiameter<2)g_fullScreenOndePixelDiameter=2;
  if(g_fullScreenOndePixelDiameter>64)g_fullScreenOndePixelDiameter=64;
@@ -905,7 +909,7 @@ static RECT NoteRect(int row,int note,int clientWidth){
  int shift=percu?(g_fullscreen?g_fullScreenPercuSharpPixelShift:g_percuSharpPixelShift):ActiveSharpPixelShift();
  int x=NotePixelX(note,clientWidth),y=g_fullscreen?(DisplayLineTop(row)-h):(DisplayRowY(row)-6);
  int pitchClass=note%12;if(pitchClass==1||pitchClass==3||pitchClass==6||pitchClass==8||pitchClass==10)y-=shift;
- if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;int cx=x+w/2,cy=DisplayRowY(row)-3;return RECT{cx-d/2,cy-d/2,cx-d/2+d,cy-d/2+d};}
+ if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;int cx=x+w/2;int y=DisplayRowY(row)-d-g_ondePixelShift;return RECT{cx-d/2,y,cx-d/2+d,y+d};}
  RECT r={x,y,x+w,y+h};return r;
 }
 static int ProgressWidth(int clientWidth) {

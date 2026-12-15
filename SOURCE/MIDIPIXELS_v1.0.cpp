@@ -30,7 +30,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.012");
+static const TCHAR VERSION[] = _T("v1.013");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -100,6 +100,7 @@ static COLORREF g_ondeMartenotColor = RGB(255,255,255);
 static int g_ondePixelDiameter = 8;
 static int g_ondePixelShift = 0;
 static int g_fullScreenOndePixelDiameter = 8;
+static int g_fullScreenOndePixelShift = 0;
 static int g_ondePitchbendMPE = 36;
 static int g_ondeMinimumExpression = 0;
 static double g_ondeExpressionCurve = 2.00;
@@ -335,6 +336,9 @@ static void LoadColorPalette() {
  g_fullScreenOndePixelDiameter=GetIniIntAnySection(_T("FullScreen_OndePixelDiameter"),g_ondePixelDiameter);
  if(g_fullScreenOndePixelDiameter<2)g_fullScreenOndePixelDiameter=2;
  if(g_fullScreenOndePixelDiameter>64)g_fullScreenOndePixelDiameter=64;
+ g_fullScreenOndePixelShift=GetIniIntAnySection(_T("FullScreen_OndePixelShift"),g_ondePixelShift);
+ if(g_fullScreenOndePixelShift<-64)g_fullScreenOndePixelShift=-64;
+ if(g_fullScreenOndePixelShift>64)g_fullScreenOndePixelShift=64;
  g_ondePitchbendMPE=GetIniIntAnySection(_T("OndePitchbendMPE"),36);
  if(g_ondePitchbendMPE<0)g_ondePitchbendMPE=0;
  if(g_ondePitchbendMPE>96)g_ondePitchbendMPE=96;
@@ -911,7 +915,7 @@ static RECT NoteRect(int row,int note,int clientWidth){
  int shift=percu?(g_fullscreen?g_fullScreenPercuSharpPixelShift:g_percuSharpPixelShift):ActiveSharpPixelShift();
  int x=NotePixelX(note,clientWidth),y=DisplayLineTop(row)-h;
  int pitchClass=note%12;if(pitchClass==1||pitchClass==3||pitchClass==6||pitchClass==8||pitchClass==10)y-=shift;
- if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;int cx=x+w/2;int y=DisplayRowY(row)-d-g_ondePixelShift;return RECT{cx-d/2,y,cx-d/2+d,y+d};}
+ if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;int shift=g_fullscreen?g_fullScreenOndePixelShift:g_ondePixelShift;int cx=x+w/2;int y=DisplayRowY(row)-d-shift;return RECT{cx-d/2,y,cx-d/2+d,y+d};}
  RECT r={x,y,x+w,y+h};return r;
 }
 static int ProgressWidth(int clientWidth) {

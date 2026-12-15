@@ -1187,6 +1187,7 @@ static void FillEllipseColor(HDC dc,RECT r,COLORREF color){
     Ellipse(dc,r.left,r.top,r.right,r.bottom);
     SelectObject(dc,oldPen);SelectObject(dc,oldBrush);DeleteObject(brush);
 }
+// CC85 is authoritative when present (including zero); otherwise use the instrument-specific MPE default.
 static int EffectivePitchbendMPE(int channel,int track,bool onde){
     if(g_trackMode&&track>=0&&(size_t)track<g_trackCC85Seen.size()&&g_trackCC85Seen[track])return g_trackCC85[track];
     if(!g_trackMode&&channel>=0&&channel<MIDI_CHANNELS&&g_channelCC85Seen[channel])return g_channelCC85[channel];

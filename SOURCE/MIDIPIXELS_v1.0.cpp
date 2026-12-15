@@ -973,7 +973,7 @@ static void AdvancePlayback(HWND hwnd) {
             SendMidiShort((unsigned char)(0xE0 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
             int bend=((e.b&0x7f)<<7)|(e.a&0x7f);
             g_pitchBend[e.channel]=bend-8192;
-            if(g_pitchBendDisplay&&g_pitchBendRange>0){RECT br={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&br,FALSE);}
+            if((g_pitchBendDisplay&&g_pitchBendRange>0)||g_trackMode){RECT br={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&br,FALSE);}
         } else {
             RECT oldRect = g_trackMode?NoteRect(e.track,e.a,client.right):NoteRect(e.channel,e.a,client.right);
             if (e.type == 1) {

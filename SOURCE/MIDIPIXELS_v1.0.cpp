@@ -847,6 +847,7 @@ static bool LoadMidiFile(const TCHAR* path) {
     ClearPlayback();
     return true;
 }
+static int ActiveNotePixelW();
 static int NotePixelX(int note, int clientWidth) {
     const int timelineX = 225;
     return timelineX + (note - g_firstVisibleNote) * ActiveNotePixelW();

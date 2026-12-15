@@ -6,8 +6,8 @@
 // ============================================================
 
 #define WIN32_LEAN_AND_MEAN
+/* v1.010b: Onde Martenot notes are rendered as configurable circles. */
 /* v1.010a: horizontal note geometry uses one NotePixelW unit per MIDI note. */
-/* Build marker: v1.010a horizontal note geometry. */
 #include <windows.h>
 #include <objidl.h>
 #include <gdiplus.h>
@@ -30,7 +30,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.010a");
+static const TCHAR VERSION[] = _T("v1.010b");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -96,6 +96,8 @@ static int g_progressHeight = 24;
 static int g_lineThickness = 2;
 static int g_sharpPixelShift = 1;
 static int g_notePixelW = 4, g_notePixelH = 6;
+static COLORREF g_ondeMartenotColor = RGB(255,255,255);
+static int g_ondePixelDiameter = 8;
 static int g_percuPixelW=4,g_percuPixelH=6,g_fullScreenPercuPixelW=8,g_fullScreenPercuPixelH=8;
 static int g_percuSharpPixelShift=1,g_fullScreenPercuSharpPixelShift=1;
 static COLORREF g_bottomTextsFontColor=RGB(205,210,225);static bool g_bottomTextsFontColorOverride=false;
@@ -317,6 +319,10 @@ static void LoadColorPalette() {
  g_velocityMinimum=minimum/100.0;
  TCHAR curve[32]={}; GetIniValueAnySection(_T("VelocityCurve"),curve,32,_T("1.00"));
  double v=_tcstod(curve,NULL); if(v<0.10||v>4.00)v=1.00; g_velocityCurve=v;
+ g_ondeMartenotColor=ReadIniRgbAnySection(_T("OndeMartenotColor"),RGB(255,255,255));
+ g_ondePixelDiameter=GetIniIntAnySection(_T("OndePixelDiameter"),8);
+ if(g_ondePixelDiameter<2)g_ondePixelDiameter=2;
+ if(g_ondePixelDiameter>64)g_ondePixelDiameter=64;
 }
 static double SrgbToLinear(int x) {
  double c=x/255.0; return c<=0.04045?c/12.92:pow((c+0.055)/1.055,2.4);
@@ -858,6 +864,12 @@ static int ActiveLineThickness(){return g_fullscreen?g_fullScreenLineThickness:g
 static int ActiveSharpPixelShift(){return g_fullscreen?g_fullScreenSharpPixelShift:g_sharpPixelShift;}
 static int ActiveNotePixelW(){return g_fullscreen?g_fullScreenNotePixelW:g_notePixelW;}
 static int ActiveNotePixelH(){return g_fullscreen?g_fullScreenNotePixelH:g_notePixelH;}
+static bool IsOndeMartenotTrack(int row){
+ if(row<0||(size_t)row>=g_tracks.size())return false;
+ std::string name=g_tracks[row].name,normalized;
+ for(size_t i=0;i<name.size();++i){unsigned char ch=(unsigned char)name[i];if(ch>='a'&&ch<='z')ch=(unsigned char)(ch-'a'+'A');if(ch==0xE9||ch==0xC9)ch='E';normalized.push_back((char)ch);}
+ return normalized=="ONDE MARTENOT"||normalized=="ONDE"||normalized=="ONDEA";
+}
 static int DisplayRowY(int row){int count=DisplayRowCount();int originY=g_fullscreen?g_fullScreenDisplayRowY:g_displayRowY;return originY+((g_trackMode&&g_loaded)?row:(count-1-row))*DisplayRowStep();}
 static int DisplayLineTop(int row){return DisplayRowY(row)+2-(ActiveLineThickness()/2);}
 static bool IsPercussionNoteRow(int row,int note){if(!g_trackMode)return row==9;return row>=0&&(size_t)row<g_trackNoteChannel.size()&&(size_t)note<g_trackNoteChannel[row].size()&&g_trackNoteChannel[row][note]==9;}
@@ -867,6 +879,7 @@ static RECT NoteRect(int row,int note,int clientWidth){
  int shift=percu?(g_fullscreen?g_fullScreenPercuSharpPixelShift:g_percuSharpPixelShift):ActiveSharpPixelShift();
  int x=NotePixelX(note,clientWidth),y=g_fullscreen?(DisplayLineTop(row)-h):(DisplayRowY(row)-6);
  int pitchClass=note%12;if(pitchClass==1||pitchClass==3||pitchClass==6||pitchClass==8||pitchClass==10)y-=shift;
+ if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_ondePixelDiameter;int cx=x+w/2,cy=DisplayRowY(row)-3;return RECT{cx-d/2,cy-d/2,cx-d/2+d,cy-d/2+d};}
  RECT r={x,y,x+w,y+h};return r;
 }
 static int ProgressWidth(int clientWidth) {
@@ -1120,6 +1133,12 @@ static void LoadDialog(HWND hwnd) {
 }
 static void FillRectColor(HDC dc, RECT r, COLORREF color) {
     HBRUSH b = CreateSolidBrush(color); FillRect(dc, &r, b); DeleteObject(b);
+}
+static void FillEllipseColor(HDC dc,RECT r,COLORREF color){
+    HBRUSH brush=CreateSolidBrush(color);HBRUSH oldBrush=(HBRUSH)SelectObject(dc,brush);
+    HPEN oldPen=(HPEN)SelectObject(dc,GetStockObject(NULL_PEN));
+    Ellipse(dc,r.left,r.top,r.right,r.bottom);
+    SelectObject(dc,oldPen);SelectObject(dc,oldBrush);DeleteObject(brush);
 }
 static void Txt(HDC dc, int x, int y, LPCTSTR s, COLORREF color, int size = 13, int weight = FW_NORMAL) {
     SetBkMode(dc, TRANSPARENT); SetTextColor(dc, color);
@@ -1576,7 +1595,7 @@ TCHAR measureValue[64]={};
       if(p[0])Txt(dc,72,y-5,p,g_instrumentFontColorOverride?g_instrumentFontColor:RGB(160,170,195),10);
       if(ch!=9&&g_loaded&&g_channelUsed[ch]&&g_programNames[g_program[ch]][0]){RECT nr={106,y-7,timelineX-7,y+9};TxtClipped(dc,nr,g_programNames[g_program[ch]],g_instrumentFontColorOverride?g_instrumentFontColor:RGB(205,210,225),g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize);}
       if(!g_loaded)continue;for(int n=0;n<MIDI_NOTES;++n)if(g_active[ch][n]||g_sustainHeld[ch][n]||g_noteDisplayUntil[ch][n]>g_elapsedUsec){int vel=g_active[ch][n]?g_velocity[ch][n]:g_noteDisplayVelocity[ch][n];RECT nr=NoteRect(ch,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;COLORREF nc=ch==9?ColorForPercussion(vel):ColorForNote(n,vel);if(g_sustainHeld[ch][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}}
-    else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowY(tr);RECT vr={24,y-2,24+(24*g_trackExpression[tr])/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}}}
+    else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowY(tr);bool onde=IsOndeMartenotTrack(tr);RECT vr={24,y-2,24+(24*g_trackExpression[tr])/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=onde?g_ondeMartenotColor:ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);if(onde)FillEllipseColor(dc,nr,nc);else FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(!onde&&ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch]);}}}}
     int barY = cr.bottom - g_footerHeight;
     RECT progressFill = { 0, barY + 2, ProgressWidth(cr.right), barY + g_progressHeight - 2 };
     RECT visibleFill;

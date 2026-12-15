@@ -909,7 +909,7 @@ static RECT NoteRect(int row,int note,int clientWidth){
  if(note<g_firstVisibleNote||note>g_lastVisibleNote)return RECT{-100,-100,-96,-94};
  bool percu=IsPercussionNoteRow(row,note);int w=percu?(g_fullscreen?g_fullScreenPercuPixelW:g_percuPixelW):ActiveNotePixelW();int h=percu?(g_fullscreen?g_fullScreenPercuPixelH:g_percuPixelH):ActiveNotePixelH();
  int shift=percu?(g_fullscreen?g_fullScreenPercuSharpPixelShift:g_percuSharpPixelShift):ActiveSharpPixelShift();
- int x=NotePixelX(note,clientWidth),y=g_fullscreen?(DisplayLineTop(row)-h):(DisplayRowY(row)-6);
+ int x=NotePixelX(note,clientWidth),y=DisplayLineTop(row)-h;
  int pitchClass=note%12;if(pitchClass==1||pitchClass==3||pitchClass==6||pitchClass==8||pitchClass==10)y-=shift;
  if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;int cx=x+w/2;int y=DisplayRowY(row)-d-g_ondePixelShift;return RECT{cx-d/2,y,cx-d/2+d,y+d};}
  RECT r={x,y,x+w,y+h};return r;

@@ -847,25 +847,24 @@ static bool LoadMidiFile(const TCHAR* path) {
     ClearPlayback();
     return true;
 }
+static int NotePixelX(int note, int clientWidth) {
+    const int timelineX = 225;
+    return timelineX + (note - g_firstVisibleNote) * ActiveNotePixelW();
+}
 static int DisplayRowCount(){return(g_trackMode&&g_loaded&&!g_tracks.empty())?(int)g_tracks.size():MIDI_CHANNELS;}
 static int DisplayRowStep(){return g_fullscreen?(g_fullScreenLineThickness+g_fullScreenInterlinesH):18;}
 static int ActiveLineThickness(){return g_fullscreen?g_fullScreenLineThickness:g_lineThickness;}
 static int ActiveSharpPixelShift(){return g_fullscreen?g_fullScreenSharpPixelShift:g_sharpPixelShift;}
 static int ActiveNotePixelW(){return g_fullscreen?g_fullScreenNotePixelW:g_notePixelW;}
 static int ActiveNotePixelH(){return g_fullscreen?g_fullScreenNotePixelH:g_notePixelH;}
-static int NotePixelX(int note) {
-    const int timelineX = 225;
-    return timelineX + (note - g_firstVisibleNote) * ActiveNotePixelW();
-}
 static int DisplayRowY(int row){int count=DisplayRowCount();int originY=g_fullscreen?g_fullScreenDisplayRowY:g_displayRowY;return originY+((g_trackMode&&g_loaded)?row:(count-1-row))*DisplayRowStep();}
 static int DisplayLineTop(int row){return DisplayRowY(row)+2-(ActiveLineThickness()/2);}
 static bool IsPercussionNoteRow(int row,int note){if(!g_trackMode)return row==9;return row>=0&&(size_t)row<g_trackNoteChannel.size()&&(size_t)note<g_trackNoteChannel[row].size()&&g_trackNoteChannel[row][note]==9;}
 static RECT NoteRect(int row,int note,int clientWidth){
- (void)clientWidth;
  if(note<g_firstVisibleNote||note>g_lastVisibleNote)return RECT{-100,-100,-96,-94};
  bool percu=IsPercussionNoteRow(row,note);int w=percu?(g_fullscreen?g_fullScreenPercuPixelW:g_percuPixelW):ActiveNotePixelW();int h=percu?(g_fullscreen?g_fullScreenPercuPixelH:g_percuPixelH):ActiveNotePixelH();
  int shift=percu?(g_fullscreen?g_fullScreenPercuSharpPixelShift:g_percuSharpPixelShift):ActiveSharpPixelShift();
- int x=NotePixelX(note),y=g_fullscreen?(DisplayLineTop(row)-h):(DisplayRowY(row)-6);
+ int x=NotePixelX(note,clientWidth),y=g_fullscreen?(DisplayLineTop(row)-h):(DisplayRowY(row)-6);
  int pitchClass=note%12;if(pitchClass==1||pitchClass==3||pitchClass==6||pitchClass==8||pitchClass==10)y-=shift;
  RECT r={x,y,x+w,y+h};return r;
 }
@@ -1341,8 +1340,7 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     RECT cr = { 0, 0, width, height };
     FillRectColor(dc, cr, g_uiBackground);
     const COLORREF label = RGB(190, 190, 205), line = g_uiLines;
-    const int channelX = 24, presetX = 72, timelineX = 225;
-    const int timelineR = timelineX + (g_lastVisibleNote - (g_firstVisibleNote - 1)) * ActiveNotePixelW();
+    const int channelX = 24, presetX = 72, timelineX = 225, timelineR = timelineX + (g_lastVisibleNote - g_firstVisibleNote + 1) * ActiveNotePixelW();
     const int rowTop = 34, rowH = DisplayRowStep();
     int rows=DisplayRowCount();
     for(int row=0;row<rows;++row){int y=DisplayRowY(row);
@@ -1356,7 +1354,7 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
        RECT nr={84,y-7,timelineX-7,y+9};SetBkMode(dc,TRANSPARENT);SetTextColor(dc,g_instrumentFontColorOverride?g_instrumentFontColor:label);HFONT nf=CreateFont(g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,_T("Segoe UI"));HFONT no=(HFONT)SelectObject(dc,nf);DrawText(dc,name,-1,&nr,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_END_ELLIPSIS|DT_NOPREFIX);SelectObject(dc,no);DeleteObject(nf);}
       if(g_trackMode&&g_loaded){RECT vr={24,y-2,48,y+2};FillRectColor(dc,vr,RGB(35,32,25));RECT pr={54,y-2,78,y+2};FillRectColor(dc,pr,RGB(35,32,25));}
       DrawLine(dc,timelineX,y+2,timelineR,line);
-      for(int n=g_firstVisibleNote;n<=g_lastVisibleNote;++n)if(n%12==0){int mx=NotePixelX(n),half=ActiveLineThickness()/2;RECT mr={mx,y+2-half,mx+ActiveNotePixelW(),y+2-half+ActiveLineThickness()};FillRectColor(dc,mr,n==60?g_linesC3Color:g_linesCColor);}
+      for(int n=g_firstVisibleNote;n<=g_lastVisibleNote;++n)if(n%12==0){int mx=NotePixelX(n,width),half=ActiveLineThickness()/2;RECT mr={mx,y+2-half,mx+ActiveNotePixelW(),y+2-half+ActiveLineThickness()};FillRectColor(dc,mr,n==60?g_linesC3Color:g_linesCColor);}
     }
     if(g_trackMode&&g_loaded&&rows>0){int firstY=DisplayRowY(0),lastY=DisplayRowY(rows-1);HPEN panPen=CreatePen(PS_SOLID,1,g_verticalPanCenterLine);HPEN oldPan=(HPEN)SelectObject(dc,panPen);MoveToEx(dc,66,firstY-7,NULL);LineTo(dc,66,lastY+8);SelectObject(dc,oldPan);DeleteObject(panPen);}
     int headerY=rowTop+rows*rowH+4;if(!g_trackMode){Txt(dc,channelX,headerY,_T("CH"),g_instrumentFontColorOverride?g_instrumentFontColor:label,9,FW_SEMIBOLD);Txt(dc,presetX,headerY,_T("PROGRAM"),g_instrumentFontColorOverride?g_instrumentFontColor:label,9,FW_SEMIBOLD);}int infoY=headerY+12;

@@ -69,11 +69,15 @@ jobs:
           Copy-Item "SOURCE\MIDIPIXELS_v1.0.cpp" "$package\infos\programme_source\MIDIPIXELS.cpp"
           Copy-Item "RESOURCES\Midipixel.ico" "$package\infos\"
           if (-not (Test-Path "$package\SETTINGS.INI")) { throw "Versioned SETTINGS.INI missing." }
+          Compress-Archive -Path "$package\*" -DestinationPath "PACKAGE_v1.014.zip" -Force
+          if (-not (Test-Path "PACKAGE_v1.014.zip")) { throw "Versioned ZIP was not produced." }
 
       - name: Upload versioned package
         uses: actions/upload-artifact@v4
         with:
           name: MIDIPIXELS_v1.014
-          path: PACKAGE_v1.014\
+          path: |
+            PACKAGE_v1.014\
+            PACKAGE_v1.014.zip
           if-no-files-found: error
           retention-days: 30

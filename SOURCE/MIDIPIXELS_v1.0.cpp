@@ -1879,7 +1879,7 @@ static void BeginSettingsTransaction() {
         _T("FullScreen_OndePixelDiameter"),_T("FullScreen_OndePixelShift"),
         _T("FullScreen_NoteCC11H1H2"),_T("FullScreen_OndeNoteCC11D1D2"),
         _T("FullScreen_SharpPixelShift"),_T("FullScreen_DisplayRowY"),
-        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize")
+        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize"),_T("LeftdisplayCC")
     };
     const TCHAR* extraPresetSections[]={
         _T("Interface"),_T("Footer"),_T("Footer"),_T("Display"),
@@ -1911,16 +1911,23 @@ static void WriteSettingsValues(const std::vector<SettingsValue>& values) {
     }
     fclose(in);
     std::vector<bool> written(values.size(),false);
+    std::basic_string<TCHAR> currentSection;
     for(size_t li=0;li<lines.size();++li){
         std::basic_string<TCHAR>& line=lines[li];
         size_t p=0;while(p<line.size()&&(line[p]==_T(' ')||line[p]==_T('\t')))++p;
-        if(p>=line.size()||line[p]==_T(';')||line[p]==_T('#')||line[p]==_T('['))continue;
+        if(p>=line.size()||line[p]==_T(';')||line[p]==_T('#'))continue;
+        if(line[p]==_T('[')){
+            size_t close=line.find(_T(']'),p+1);
+            if(close!=std::basic_string<TCHAR>::npos)currentSection=line.substr(p+1,close-p-1);
+            continue;
+        }
         size_t eq=line.find(_T('='),p);if(eq==std::basic_string<TCHAR>::npos)continue;
         size_t keyEnd=eq;while(keyEnd>p&&(line[keyEnd-1]==_T(' ')||line[keyEnd-1]==_T('\t')))--keyEnd;
         std::basic_string<TCHAR> key=line.substr(p,keyEnd-p);
-        for(size_t vi=0;vi<values.size();++vi)if(_tcsicmp(key.c_str(),values[vi].key.c_str())==0){
-            line.resize(p);line+=values[vi].key;line+=_T("=");line+=values[vi].value;line+=_T("\n");written[vi]=true;
-        }
+        for(size_t vi=0;vi<values.size();++vi)
+            if(_tcsicmp(currentSection.c_str(),values[vi].section.c_str())==0&&_tcsicmp(key.c_str(),values[vi].key.c_str())==0){
+                line.resize(p);line+=values[vi].key;line+=_T("=");line+=values[vi].value;line+=_T("\n");written[vi]=true;break;
+            }
     }
     // Add only genuinely absent keys, under their declared organizational section.
     for(size_t vi=0;vi<values.size();++vi)if(!written[vi]){

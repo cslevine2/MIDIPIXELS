@@ -1888,7 +1888,7 @@ static void BeginSettingsTransaction() {
         _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
         _T("Notes"),_T("Notes"),_T("Full Screen"),_T("Full Screen"),
         _T("Full Screen"),_T("Full Screen"),_T("Full Screen"),_T("Full Screen"),
-        _T("Full Screen"),_T("Full Screen")
+        _T("Full Screen"),_T("Full Screen"),_T("Interface")
     };
     for(size_t k=0;k<sizeof(extraPresetKeys)/sizeof(extraPresetKeys[0]);++k){TCHAR value[128]={};GetIniValueAnySection(extraPresetKeys[k],value,128,_T(""));
       SettingsValue item;item.section=extraPresetSections[k];item.key=extraPresetKeys[k];item.value=value;
@@ -2024,7 +2024,7 @@ static void ApplyUserPresetFile(HWND owner,const TCHAR* fileName) {
         _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
         _T("Notes"),_T("Notes"),_T("Full Screen"),_T("Full Screen"),
         _T("Full Screen"),_T("Full Screen"),_T("Full Screen"),_T("Full Screen"),
-        _T("Full Screen"),_T("Full Screen")
+        _T("Full Screen"),_T("Full Screen"),_T("Interface")
     };
     for(size_t k=0;k<sizeof(extraPresetKeys)/sizeof(extraPresetKeys[0]);++k){TCHAR value[128]={};std::basic_string<TCHAR> fallback=GetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],_T(""));
       GetProfileValueInSection(path,extraPresetSections[k],extraPresetKeys[k],value,128,fallback.c_str());
@@ -2104,7 +2104,7 @@ static void LoadUserPreset(HWND hwnd,const TCHAR* fileName) {
         _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
         _T("Notes"),_T("Notes"),_T("Full Screen"),_T("Full Screen"),
         _T("Full Screen"),_T("Full Screen"),_T("Full Screen"),_T("Full Screen"),
-        _T("Full Screen"),_T("Full Screen")
+        _T("Full Screen"),_T("Full Screen"),_T("Interface")
     };
     for(size_t k=0;k<sizeof(extraPresetKeys)/sizeof(extraPresetKeys[0]);++k){TCHAR value[128]={};std::basic_string<TCHAR> fallback=GetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],_T(""));
       GetProfileValueInSection(path,extraPresetSections[k],extraPresetKeys[k],value,128,fallback.c_str());

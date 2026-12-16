@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.11");
+static const TCHAR VERSION[] = _T("v1.111");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -72,8 +72,9 @@ static std::vector<std::vector<int>> g_trackVelocity,g_trackPercussionVelocity;
 static std::vector<std::vector<int>> g_trackNoteChannel;
 static std::vector<std::vector<unsigned long long>> g_trackNoteDisplayUntil;
 static std::vector<std::vector<int>> g_trackNoteDisplayVelocity;
-static std::vector<int> g_trackExpression,g_trackPan,g_trackCC85;
-static std::vector<unsigned char> g_trackExpressionSeen;
+static std::vector<int> g_trackExpression,g_trackPan,g_trackCC85,g_trackLeftDisplay;
+static std::vector<unsigned char> g_trackExpressionSeen,g_trackLeftDisplaySeen;
+static int g_leftDisplayCC=7;
 static std::vector<unsigned char> g_trackCC85Seen;
 static COLORREF g_verticalPanCenterLine=RGB(110,100,75);
 static COLORREF g_midiLinearControlsColor=RGB(205,150,55);
@@ -454,6 +455,7 @@ static void LoadInterfaceColors() {
     g_uiTransportTop = ReadIniRgbAnySection(_T("ProgressBackground"),RGB(105,111,112));
     g_uiTransportBottom = ReadIniRgbAnySection(_T("TransportZoneBackground"),RGB(57,62,65));
     g_uiTransportEdge = ReadIniRgbAnySection(_T("ProgressTopEdge"),RGB(150,155,155));
+    g_leftDisplayCC=GetIniIntAnySection(_T("LeftdisplayCC"),7);if(g_leftDisplayCC<0)g_leftDisplayCC=0;if(g_leftDisplayCC>127)g_leftDisplayCC=127;
     g_progressHeight = GetIniIntAnySection(_T("ProgressHeight"),24);
     if (g_progressHeight < 2) g_progressHeight = 2;
     if (g_progressHeight > 28) g_progressHeight = 28;
@@ -683,6 +685,8 @@ static void ClearPlayback() {
     for(int ch=0;ch<MIDI_CHANNELS;++ch)SendMidiShort((unsigned char)(0xE0|ch),0,64);
     std::fill(g_trackExpression.begin(),g_trackExpression.end(),127);
     std::fill(g_trackExpressionSeen.begin(),g_trackExpressionSeen.end(),0);
+    std::fill(g_trackLeftDisplay.begin(),g_trackLeftDisplay.end(),g_leftDisplayCC==10?64:127);
+    std::fill(g_trackLeftDisplaySeen.begin(),g_trackLeftDisplaySeen.end(),0);
     std::fill(g_trackPan.begin(),g_trackPan.end(),64);
     memset(g_velocity, 0, sizeof(g_velocity));
     for(size_t t=0;t<g_trackActive.size();++t){std::fill(g_trackNoteDisplayUntil[t].begin(),g_trackNoteDisplayUntil[t].end(),0);std::fill(g_trackNoteDisplayVelocity[t].begin(),g_trackNoteDisplayVelocity[t].end(),0);std::fill(g_trackNoteChannel[t].begin(),g_trackNoteChannel[t].end(),-1);std::fill(g_trackActive[t].begin(),g_trackActive[t].end(),0);std::fill(g_trackPercussionActive[t].begin(),g_trackPercussionActive[t].end(),0);std::fill(g_trackSustainHeld[t].begin(),g_trackSustainHeld[t].end(),0);std::fill(g_trackVelocity[t].begin(),g_trackVelocity[t].end(),0);std::fill(g_trackPercussionVelocity[t].begin(),g_trackPercussionVelocity[t].end(),0);}
@@ -889,6 +893,8 @@ static bool LoadMidiFile(const TCHAR* path) {
     g_trackPercussionVelocity.assign(g_tracks.size(),std::vector<int>(MIDI_NOTES,0));
     g_trackExpression.assign(g_tracks.size(),127);
     g_trackExpressionSeen.assign(g_tracks.size(),0);
+    g_trackLeftDisplay.assign(g_tracks.size(),g_leftDisplayCC==10?64:127);
+    g_trackLeftDisplaySeen.assign(g_tracks.size(),0);
     g_trackPan.assign(g_tracks.size(),64);
     g_trackCC85.assign(g_tracks.size(),0);g_trackCC85Seen.assign(g_tracks.size(),0);
     g_midiText.swap(midiText);
@@ -944,6 +950,7 @@ static bool IsOndeMartenotTrack(int row){
 }
 static int DisplayRowY(int row){int count=DisplayRowCount();int originY=g_fullscreen?g_fullScreenDisplayRowY:g_displayRowY;return originY+((g_trackMode&&g_loaded)?row:(count-1-row))*DisplayRowStep();}
 static int DisplayLineTop(int row){return DisplayRowY(row)+2-(ActiveLineThickness()/2);}
+static int DisplayRowLabelY(int row){int direction=g_trackMode?1:-1;return DisplayRowY(row)+direction*(DisplayRowStep()/2);}
 static bool IsPercussionNoteRow(int row,int note){if(!g_trackMode)return row==9;return row>=0&&(size_t)row<g_trackNoteChannel.size()&&(size_t)note<g_trackNoteChannel[row].size()&&g_trackNoteChannel[row][note]==9;}
 static RECT NoteRect(int row,int note,int clientWidth){
  if(note<g_firstVisibleNote||note>g_lastVisibleNote)return RECT{-100,-100,-96,-94};
@@ -1034,7 +1041,8 @@ static void AdvancePlayback(HWND hwnd) {
             SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
             if(e.a==64){bool on=e.b>=65;if(g_sustain[e.channel]&&!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)if(g_sustainHeld[e.channel][n]){g_sustainHeld[e.channel][n]=0;g_noteDisplayUntil[e.channel][n]=0;if(g_miniMode){int mt=MiniScreenTop();int my=mt+1+(MIDI_CHANNELS-1-e.channel)*2;int mx=MINI_SCREEN_X+1+n;RECT mr={mx,my,mx+1,my+1};InvalidateRect(hwnd,&mr,FALSE);}else if(!g_trackMode){RECT nr=NoteRect(e.channel,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackSustainHeld[tr][n]&&g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;g_trackNoteDisplayUntil[tr][n]=0;g_trackNoteChannel[tr][n]=-1;if(!g_miniMode&&g_trackMode){RECT nr=NoteRect((int)tr,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}}else if(!g_sustain[e.channel]&&on)g_sustain[e.channel]=1;}
             if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11){g_trackExpression[e.track]=e.b;g_trackExpressionSeen[e.track]=1;RECT er={220,30,client.right,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&er,FALSE);}
-            if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10){g_trackPan[e.track]=e.b;RECT cr={22,DisplayRowY(e.track)-7,82,DisplayRowY(e.track)+9};InvalidateRect(hwnd,&cr,FALSE);}
+             if(e.track>=0&&(size_t)e.track<g_trackLeftDisplay.size()&&e.a==g_leftDisplayCC){g_trackLeftDisplay[e.track]=e.b;g_trackLeftDisplaySeen[e.track]=1;int labelY=DisplayRowLabelY(e.track);RECT dr={20,labelY-8,84,labelY+9};InvalidateRect(hwnd,&dr,FALSE);}
+            if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10){g_trackPan[e.track]=e.b;int labelY=DisplayRowLabelY(e.track);RECT cr={22,labelY-7,82,labelY+9};InvalidateRect(hwnd,&cr,FALSE);}
             if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}RECT rr={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&rr,FALSE);}
         } else if (e.type == 6) {
             SendMidiShort((unsigned char)(0xE0 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
@@ -1113,7 +1121,7 @@ static void SeekPlaybackToUsec(HWND hwnd, unsigned long long target) {
         if(e.type==1){g_active[e.channel][e.a]=1;g_sustainHeld[e.channel][e.a]=0;g_velocity[e.channel][e.a]=e.b;g_noteDisplayUntil[e.channel][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_noteDisplayVelocity[e.channel][e.a]=e.b;if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackNoteChannel[e.track][e.a]=e.channel;g_trackSustainHeld[e.track][e.a]=0;g_trackNoteDisplayUntil[e.track][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_trackNoteDisplayVelocity[e.track][e.a]=e.b;if(e.channel==9){g_trackPercussionActive[e.track][e.a]=1;g_trackPercussionVelocity[e.track][e.a]=e.b;}else{g_trackActive[e.track][e.a]=1;g_trackVelocity[e.track][e.a]=e.b;}}}
         else if(e.type==0){g_active[e.channel][e.a]=0;g_velocity[e.channel][e.a]=0;if(g_sustain[e.channel])g_sustainHeld[e.channel][e.a]=1;if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackSustainHeld[e.track][e.a]=g_sustain[e.channel]?1:0;g_trackActive[e.track][e.a]=0;g_trackPercussionActive[e.track][e.a]=0;g_trackVelocity[e.track][e.a]=0;g_trackPercussionVelocity[e.track][e.a]=0;if(target>=g_trackNoteDisplayUntil[e.track][e.a])g_trackNoteChannel[e.track][e.a]=-1;}}
         else if (e.type == 2) g_program[e.channel] = e.a;
-        else if (e.type == 5) { SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); if(e.a==64){bool on=e.b>=65;if(!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)g_sustainHeld[e.channel][n]=0;for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;if(target>=g_trackNoteDisplayUntil[tr][n])g_trackNoteChannel[tr][n]=-1;}}else g_sustain[e.channel]=1;} if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11){g_trackExpression[e.track]=e.b;g_trackExpressionSeen[e.track]=1;} if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10)g_trackPan[e.track]=e.b; if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}} }
+        else if (e.type == 5) { SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); if(e.a==64){bool on=e.b>=65;if(!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)g_sustainHeld[e.channel][n]=0;for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;if(target>=g_trackNoteDisplayUntil[tr][n])g_trackNoteChannel[tr][n]=-1;}}else g_sustain[e.channel]=1;} if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11){g_trackExpression[e.track]=e.b;g_trackExpressionSeen[e.track]=1;} if(e.track>=0&&(size_t)e.track<g_trackLeftDisplay.size()&&e.a==g_leftDisplayCC){g_trackLeftDisplay[e.track]=e.b;g_trackLeftDisplaySeen[e.track]=1;} if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10)g_trackPan[e.track]=e.b; if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}} }
         else if (e.type == 6) { SendMidiShort((unsigned char)(0xE0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); int bend=((e.b&0x7f)<<7)|(e.a&0x7f); g_pitchBend[e.channel]=bend-8192; }
         else if (e.type == 3) g_currentTempo = (unsigned int)e.a;
         else if (e.type == 4) { g_currentTimeNumerator = (unsigned char)e.a; g_currentTimeDenominatorPower = (unsigned char)e.b; }
@@ -1458,7 +1466,7 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     int rows=DisplayRowCount();
     for(int row=0;row<rows;++row){int y=DisplayRowY(row);
       if(!g_trackMode){TCHAR ch[8];_stprintf_s(ch,_T("%02d"),row+1);Txt(dc,channelX,y-5,ch,g_instrumentFontColorOverride?g_instrumentFontColor:label,10);}
-      else if(g_loaded && row<(int)g_tracks.size()){std::string tn=g_tracks[row].name;if(tn.empty()){char fb[32];_snprintf_s(fb,sizeof(fb),_TRUNCATE,"Track %02d",row+1);tn=fb;}TCHAR name[256]={};
+      else if(g_loaded && row<(int)g_tracks.size()){y=DisplayRowLabelY(row);std::string tn=g_tracks[row].name;if(tn.empty()){char fb[32];_snprintf_s(fb,sizeof(fb),_TRUNCATE,"Track %02d",row+1);tn=fb;}TCHAR name[256]={};
 #ifdef UNICODE
        MultiByteToWideChar(CP_ACP,0,tn.c_str(),-1,name,256);
 #else
@@ -1683,12 +1691,12 @@ TCHAR measureValue[64]={};
         TxtFixed(dc,24,infoTop+4*infoStep,metaText,g_bottomTextsFontColorOverride?g_bottomTextsFontColor:RGB(205,210,225),g_musicdataFontSize);
     }
     int rows=DisplayRowCount();
-    if(!g_trackMode){for(int ch=0;ch<MIDI_CHANNELS;++ch){int y=DisplayRowY(ch);TCHAR p[16]={};
+    if(!g_trackMode){for(int ch=0;ch<MIDI_CHANNELS;++ch){int y=DisplayRowLabelY(ch);TCHAR p[16]={};
       if(g_loaded&&g_channelUsed[ch]){if(ch==9)lstrcpyn(p,_T("RYTHME"),16);else _stprintf_s(p,_T("%03d"),g_program[ch]+1);}
       if(p[0])Txt(dc,72,y-5,p,g_instrumentFontColorOverride?g_instrumentFontColor:RGB(160,170,195),10);
       if(ch!=9&&g_loaded&&g_channelUsed[ch]&&g_programNames[g_program[ch]][0]){RECT nr={106,y-7,timelineX-7,y+9};TxtClipped(dc,nr,g_programNames[g_program[ch]],g_instrumentFontColorOverride?g_instrumentFontColor:RGB(205,210,225),g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize);}
       if(!g_loaded)continue;for(int n=0;n<MIDI_NOTES;++n)if(g_active[ch][n]||g_sustainHeld[ch][n]||g_noteDisplayUntil[ch][n]>g_elapsedUsec){int vel=g_active[ch][n]?g_velocity[ch][n]:g_noteDisplayVelocity[ch][n];RECT nr=NoteRect(ch,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;COLORREF nc=ch==9?ColorForPercussion(vel):ColorForNote(n,vel);if(g_sustainHeld[ch][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,-1,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}}
-    else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowY(tr);bool onde=IsOndeMartenotTrack(tr);RECT vr={24,y-2,24+(24*g_trackExpression[tr])/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=onde?ColorForOndeExpression(g_trackExpression[tr]):ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);int ch=g_trackNoteChannel[tr][n];if(onde){RECT moved=nr;if(ch>=0&&ch<MIDI_CHANNELS)DrawOndePitchbend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,true),g_fullscreen?g_fullScreenOndePitchbendLineH:g_ondePitchbendLineH,g_pitchbendColor,moved);FillEllipseColor(dc,moved,nc);}else{FillRectColor(dc,nr,nc);if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}}}
+    else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowLabelY(tr);bool onde=IsOndeMartenotTrack(tr);int leftValue=g_trackLeftDisplay[tr];RECT vr={24,y-2,24+(24*leftValue)/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=onde?ColorForOndeExpression(g_trackExpression[tr]):ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);int ch=g_trackNoteChannel[tr][n];if(onde){RECT moved=nr;if(ch>=0&&ch<MIDI_CHANNELS)DrawOndePitchbend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,true),g_fullscreen?g_fullScreenOndePitchbendLineH:g_ondePitchbendLineH,g_pitchbendColor,moved);FillEllipseColor(dc,moved,nc);}else{FillRectColor(dc,nr,nc);if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}}}
     int barY = cr.bottom - g_footerHeight;
     RECT progressFill = { 0, barY + 2, ProgressWidth(cr.right), barY + g_progressHeight - 2 };
     RECT visibleFill;

@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.111a");
+static const TCHAR VERSION[] = _T("v1.111b");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -950,7 +950,7 @@ static bool IsOndeMartenotTrack(int row){
 }
 static int DisplayRowY(int row){int count=DisplayRowCount();int originY=g_fullscreen?g_fullScreenDisplayRowY:g_displayRowY;return originY+((g_trackMode&&g_loaded)?row:(count-1-row))*DisplayRowStep();}
 static int DisplayLineTop(int row){return DisplayRowY(row)+2-(ActiveLineThickness()/2);}
-static int DisplayRowLabelY(int row){int direction=g_trackMode?1:-1;return DisplayRowY(row)+direction*(DisplayRowStep()/2);}
+static int DisplayRowLabelY(int row){int direction=g_trackMode?-1:1;return DisplayRowY(row)+direction*(DisplayRowStep()/2);}
 static bool IsPercussionNoteRow(int row,int note){if(!g_trackMode)return row==9;return row>=0&&(size_t)row<g_trackNoteChannel.size()&&(size_t)note<g_trackNoteChannel[row].size()&&g_trackNoteChannel[row][note]==9;}
 static RECT NoteRect(int row,int note,int clientWidth){
  if(note<g_firstVisibleNote||note>g_lastVisibleNote)return RECT{-100,-100,-96,-94};

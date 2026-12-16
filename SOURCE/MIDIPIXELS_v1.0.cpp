@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.111d");
+static const TCHAR VERSION[] = _T("v1.112");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1870,9 +1870,27 @@ static void BeginSettingsTransaction() {
         }
     }
     // Keep settings without a dedicated page control in the preset transaction.
-    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH")};
-    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer"),_T("Display")};
-    for(int k=0;k<3;++k){TCHAR value[128]={};GetIniValueAnySection(extraPresetKeys[k],value,128,_T(""));
+    const TCHAR* extraPresetKeys[]={
+        _T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH"),
+        _T("OndeMartenotColor"),_T("OndePixelDiameter"),_T("OndePixelShift"),_T("NoteCC11H1H2"),
+        _T("OndeNoteCC11D1D2"),_T("PitchbendMPE"),_T("PitchbendLineH"),_T("FullScreen_PitchbendLineH"),
+        _T("OndePitchbendLineH"),_T("FullScreen_OndePitchbendLineH"),_T("pitchbandColor"),
+        _T("OndePitchbendMPE"),_T("OndeMinimumExpression"),_T("OndeExpressionCurve"),
+        _T("FullScreen_OndePixelDiameter"),_T("FullScreen_OndePixelShift"),
+        _T("FullScreen_NoteCC11H1H2"),_T("FullScreen_OndeNoteCC11D1D2"),
+        _T("FullScreen_SharpPixelShift"),_T("FullScreen_DisplayRowY"),
+        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize")
+    };
+    const TCHAR* extraPresetSections[]={
+        _T("Interface"),_T("Footer"),_T("Footer"),_T("Display"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Full Screen"),_T("Full Screen"),
+        _T("Full Screen"),_T("Full Screen"),_T("Full Screen"),_T("Full Screen"),
+        _T("Full Screen"),_T("Full Screen")
+    };
+    for(size_t k=0;k<sizeof(extraPresetKeys)/sizeof(extraPresetKeys[0]);++k){TCHAR value[128]={};GetIniValueAnySection(extraPresetKeys[k],value,128,_T(""));
       SettingsValue item;item.section=extraPresetSections[k];item.key=extraPresetKeys[k];item.value=value;
       g_settingsOriginal.push_back(item);g_settingsDraft.push_back(item); }
     g_settingsOriginalUseMapper=g_useMidiMapper;g_settingsOriginalDevice=g_selectedMidiDevice;
@@ -1946,8 +1964,25 @@ static void RefreshUserPresetCombo() {
     }
 }
 
-static bool GetProfileValueAnySection(const TCHAR* path,const TCHAR* wantedKey,TCHAR* output,DWORD outputSize,const TCHAR* fallback){
- if(!output||!outputSize)return false;lstrcpyn(output,fallback?fallback:_T(""),(int)outputSize);FILE* file=NULL;if(_tfopen_s(&file,path,_T("rt"))!=0||!file)return false;TCHAR line[1024];bool found=false;while(_fgetts(line,1024,file)){TCHAR* p=line;while(*p==_T(' ')||*p==_T('\\t'))++p;if(!*p||*p==_T(';')||*p==_T('#')||*p==_T('['))continue;TCHAR* equal=_tcschr(p,_T('='));if(!equal)continue;TCHAR* keyEnd=equal;while(keyEnd>p&&(keyEnd[-1]==_T(' ')||keyEnd[-1]==_T('\\t')))--keyEnd;*keyEnd=0;if(_tcsicmp(p,wantedKey))continue;TCHAR* value=equal+1;while(*value==_T(' ')||*value==_T('\\t'))++value;TCHAR* end=value+_tcslen(value);while(end>value&&(end[-1]==_T('\\r')||end[-1]==_T('\\n')||end[-1]==_T(' ')||end[-1]==_T('\\t')))--end;*end=0;lstrcpyn(output,value,(int)outputSize);found=true;break;}fclose(file);return found;
+static bool GetProfileValueInSection(const TCHAR* path,const TCHAR* wantedSection,const TCHAR* wantedKey,TCHAR* output,DWORD outputSize,const TCHAR* fallback){
+ if(!output||!outputSize)return false;
+ lstrcpyn(output,fallback?fallback:_T(""),(int)outputSize);
+ FILE* file=NULL;if(_tfopen_s(&file,path,_T("rt"))!=0||!file)return false;
+ TCHAR line[1024];TCHAR currentSection[128]={};bool found=false;
+ while(_fgetts(line,1024,file)){
+  TCHAR* p=line;while(*p==_T(' ')||*p==_T('\t'))++p;
+  if(!*p||*p==_T(';')||*p==_T('#'))continue;
+  if(*p==_T('[')){TCHAR* close=_tcschr(p,_T(']'));if(close){*close=0;lstrcpyn(currentSection,p+1,128);}continue;}
+  if(_tcsicmp(currentSection,wantedSection?wantedSection:_T(""))!=0)continue;
+  TCHAR* equal=_tcschr(p,_T('='));if(!equal)continue;
+  TCHAR* keyEnd=equal;while(keyEnd>p&&(keyEnd[-1]==_T(' ')||keyEnd[-1]==_T('\t')))--keyEnd;
+  TCHAR saved=*keyEnd;*keyEnd=0;bool match=_tcsicmp(p,wantedKey)==0;*keyEnd=saved;
+  if(!match)continue;
+  TCHAR* value=equal+1;while(*value==_T(' ')||*value==_T('\t'))++value;
+  TCHAR* tail=value+_tcslen(value);while(tail>value&&(tail[-1]==_T('\r')||tail[-1]==_T('\n')||tail[-1]==_T(' ')||tail[-1]==_T('\t')))--tail;
+  *tail=0;lstrcpyn(output,value,(int)outputSize);found=true;break;
+ }
+ fclose(file);return found;
 }
 static void ApplyUserPresetFile(HWND owner,const TCHAR* fileName) {
     if(!fileName||!*fileName)return;
@@ -1960,14 +1995,32 @@ static void ApplyUserPresetFile(HWND owner,const TCHAR* fileName) {
         for(size_t i=0;i<g_settingItems.size();++i) {
             TCHAR value[128]={};
             std::basic_string<TCHAR> fallback=GetDraftSettingValue(g_settingItems[i].section,g_settingItems[i].key,_T(""));
-            GetProfileValueAnySection(path,g_settingItems[i].key,value,128,fallback.c_str());
+            GetProfileValueInSection(path,g_settingItems[i].section,g_settingItems[i].key,value,128,fallback.c_str());
             SetDraftSettingValue(g_settingItems[i].section,g_settingItems[i].key,value);
         }
     }
-    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH")};
-    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer"),_T("Display")};
-    for(int k=0;k<3;++k){TCHAR value[128]={};std::basic_string<TCHAR> fallback=GetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],_T(""));
-      GetProfileValueAnySection(path,extraPresetKeys[k],value,128,fallback.c_str());
+    const TCHAR* extraPresetKeys[]={
+        _T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH"),
+        _T("OndeMartenotColor"),_T("OndePixelDiameter"),_T("OndePixelShift"),_T("NoteCC11H1H2"),
+        _T("OndeNoteCC11D1D2"),_T("PitchbendMPE"),_T("PitchbendLineH"),_T("FullScreen_PitchbendLineH"),
+        _T("OndePitchbendLineH"),_T("FullScreen_OndePitchbendLineH"),_T("pitchbandColor"),
+        _T("OndePitchbendMPE"),_T("OndeMinimumExpression"),_T("OndeExpressionCurve"),
+        _T("FullScreen_OndePixelDiameter"),_T("FullScreen_OndePixelShift"),
+        _T("FullScreen_NoteCC11H1H2"),_T("FullScreen_OndeNoteCC11D1D2"),
+        _T("FullScreen_SharpPixelShift"),_T("FullScreen_DisplayRowY"),
+        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize")
+    };
+    const TCHAR* extraPresetSections[]={
+        _T("Interface"),_T("Footer"),_T("Footer"),_T("Display"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Full Screen"),_T("Full Screen"),
+        _T("Full Screen"),_T("Full Screen"),_T("Full Screen"),_T("Full Screen"),
+        _T("Full Screen"),_T("Full Screen")
+    };
+    for(size_t k=0;k<sizeof(extraPresetKeys)/sizeof(extraPresetKeys[0]);++k){TCHAR value[128]={};std::basic_string<TCHAR> fallback=GetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],_T(""));
+      GetProfileValueInSection(path,extraPresetSections[k],extraPresetKeys[k],value,128,fallback.c_str());
       SetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],value); }
     WriteSettingsValues(g_settingsDraft);
     LoadColorPalette();LoadInterfaceColors();LoadInstrumentDisplaySettings();LoadKeyboardSettings();
@@ -2022,14 +2075,32 @@ static void LoadUserPreset(HWND hwnd,const TCHAR* fileName) {
         for(size_t i=0;i<g_settingItems.size();++i) {
             TCHAR value[128]={};
             std::basic_string<TCHAR> fallback=GetDraftSettingValue(g_settingItems[i].section,g_settingItems[i].key,_T(""));
-            GetProfileValueAnySection(path,g_settingItems[i].key,value,128,fallback.c_str());
+            GetProfileValueInSection(path,g_settingItems[i].section,g_settingItems[i].key,value,128,fallback.c_str());
             SetDraftSettingValue(g_settingItems[i].section,g_settingItems[i].key,value);
         }
     }
-    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH")};
-    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer"),_T("Display")};
-    for(int k=0;k<3;++k){TCHAR value[128]={};std::basic_string<TCHAR> fallback=GetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],_T(""));
-      GetProfileValueAnySection(path,extraPresetKeys[k],value,128,fallback.c_str());
+    const TCHAR* extraPresetKeys[]={
+        _T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH"),
+        _T("OndeMartenotColor"),_T("OndePixelDiameter"),_T("OndePixelShift"),_T("NoteCC11H1H2"),
+        _T("OndeNoteCC11D1D2"),_T("PitchbendMPE"),_T("PitchbendLineH"),_T("FullScreen_PitchbendLineH"),
+        _T("OndePitchbendLineH"),_T("FullScreen_OndePitchbendLineH"),_T("pitchbandColor"),
+        _T("OndePitchbendMPE"),_T("OndeMinimumExpression"),_T("OndeExpressionCurve"),
+        _T("FullScreen_OndePixelDiameter"),_T("FullScreen_OndePixelShift"),
+        _T("FullScreen_NoteCC11H1H2"),_T("FullScreen_OndeNoteCC11D1D2"),
+        _T("FullScreen_SharpPixelShift"),_T("FullScreen_DisplayRowY"),
+        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize")
+    };
+    const TCHAR* extraPresetSections[]={
+        _T("Interface"),_T("Footer"),_T("Footer"),_T("Display"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Notes"),_T("Notes"),
+        _T("Notes"),_T("Notes"),_T("Full Screen"),_T("Full Screen"),
+        _T("Full Screen"),_T("Full Screen"),_T("Full Screen"),_T("Full Screen"),
+        _T("Full Screen"),_T("Full Screen")
+    };
+    for(size_t k=0;k<sizeof(extraPresetKeys)/sizeof(extraPresetKeys[0]);++k){TCHAR value[128]={};std::basic_string<TCHAR> fallback=GetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],_T(""));
+      GetProfileValueInSection(path,extraPresetSections[k],extraPresetKeys[k],value,128,fallback.c_str());
       SetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],value); }
     BuildSettingsPage(hwnd,0);
 }

@@ -6,8 +6,8 @@
 // ============================================================
 
 #define WIN32_LEAN_AND_MEAN
-/* v1.015: configurable pitchbend line geometry and color. */
-/* Build packaging synchronized to v1.015 workflow. */
+/* v1.016: positive pitchbend starts at note right edge; negative at note left edge. */
+/* Build packaging synchronized to v1.016 workflow. */
 /* v1.010a: horizontal note geometry uses one NotePixelW unit per MIDI note. */
 #include <windows.h>
 #include <objidl.h>
@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.015");
+static const TCHAR VERSION[] = _T("v1.016");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1566,9 +1566,9 @@ static void DrawNotePitchBend(HDC dc,const RECT& noteRect,int bend,int semitones
     if(!g_pitchBendDisplay||lineH<=0||semitones<=0||bend==0)return;
     int length=PitchbendShiftPixels(bend,semitones);
     if(length==0)return;
-    int anchor=noteRect.right;
-    int x1=length<0?anchor+length:anchor;
-    int x2=length<0?anchor:anchor+length;
+    int anchor=length>0?noteRect.right:noteRect.left;
+    int x1=length>0?anchor:anchor+length;
+    int x2=length>0?anchor+length:anchor;
     int y=noteRect.top+(noteRect.bottom-noteRect.top)/2;
     HPEN pen=CreatePen(PS_SOLID,lineH,color);
     HPEN old=(HPEN)SelectObject(dc,pen);

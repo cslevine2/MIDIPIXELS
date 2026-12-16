@@ -1465,7 +1465,7 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     const int rowTop = 34, rowH = DisplayRowStep();
     int rows=DisplayRowCount();
     for(int row=0;row<rows;++row){int y=DisplayRowY(row);
-      if(!g_trackMode){TCHAR ch[8];_stprintf_s(ch,_T("%02d"),row+1);Txt(dc,channelX,y-5,ch,g_instrumentFontColorOverride?g_instrumentFontColor:label,10);}
+      if(!g_trackMode){y=DisplayRowLabelY(row);TCHAR ch[8];_stprintf_s(ch,_T("%02d"),row+1);Txt(dc,channelX,y-5,ch,g_instrumentFontColorOverride?g_instrumentFontColor:label,10);}
       else if(g_loaded && row<(int)g_tracks.size()){y=DisplayRowLabelY(row);std::string tn=g_tracks[row].name;if(tn.empty()){char fb[32];_snprintf_s(fb,sizeof(fb),_TRUNCATE,"Track %02d",row+1);tn=fb;}TCHAR name[256]={};
 #ifdef UNICODE
        MultiByteToWideChar(CP_ACP,0,tn.c_str(),-1,name,256);

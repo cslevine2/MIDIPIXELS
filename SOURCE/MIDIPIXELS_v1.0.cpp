@@ -7,6 +7,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 /* v1.015: configurable pitchbend line geometry and color. */
+/* Build packaging synchronized to v1.015 workflow. */
 /* v1.010a: horizontal note geometry uses one NotePixelW unit per MIDI note. */
 #include <windows.h>
 #include <objidl.h>

@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.111");
+static const TCHAR VERSION[] = _T("v1.111a");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1464,16 +1464,16 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
     const int channelX = 24, presetX = 72, timelineX = 225, timelineR = timelineX + (g_lastVisibleNote - g_firstVisibleNote + 1) * ActiveNotePixelW();
     const int rowTop = 34, rowH = DisplayRowStep();
     int rows=DisplayRowCount();
-    for(int row=0;row<rows;++row){int y=DisplayRowY(row);
-      if(!g_trackMode){y=DisplayRowLabelY(row);TCHAR ch[8];_stprintf_s(ch,_T("%02d"),row+1);Txt(dc,channelX,y-5,ch,g_instrumentFontColorOverride?g_instrumentFontColor:label,10);}
-      else if(g_loaded && row<(int)g_tracks.size()){y=DisplayRowLabelY(row);std::string tn=g_tracks[row].name;if(tn.empty()){char fb[32];_snprintf_s(fb,sizeof(fb),_TRUNCATE,"Track %02d",row+1);tn=fb;}TCHAR name[256]={};
+    for(int row=0;row<rows;++row){int y=DisplayRowY(row);int labelY=DisplayRowLabelY(row);
+      if(!g_trackMode){TCHAR ch[8];_stprintf_s(ch,_T("%02d"),row+1);Txt(dc,channelX,labelY-5,ch,g_instrumentFontColorOverride?g_instrumentFontColor:label,10);}
+      else if(g_loaded && row<(int)g_tracks.size()){std::string tn=g_tracks[row].name;if(tn.empty()){char fb[32];_snprintf_s(fb,sizeof(fb),_TRUNCATE,"Track %02d",row+1);tn=fb;}TCHAR name[256]={};
 #ifdef UNICODE
        MultiByteToWideChar(CP_ACP,0,tn.c_str(),-1,name,256);
 #else
        lstrcpynA(name,tn.c_str(),256);
 #endif
-       RECT nr={84,y-7,timelineX-7,y+9};SetBkMode(dc,TRANSPARENT);SetTextColor(dc,g_instrumentFontColorOverride?g_instrumentFontColor:label);HFONT nf=CreateFont(g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,_T("Segoe UI"));HFONT no=(HFONT)SelectObject(dc,nf);DrawText(dc,name,-1,&nr,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_END_ELLIPSIS|DT_NOPREFIX);SelectObject(dc,no);DeleteObject(nf);}
-      if(g_trackMode&&g_loaded){RECT vr={24,y-2,48,y+2};FillRectColor(dc,vr,RGB(35,32,25));RECT pr={54,y-2,78,y+2};FillRectColor(dc,pr,RGB(35,32,25));}
+       RECT nr={84,labelY-7,timelineX-7,labelY+9};SetBkMode(dc,TRANSPARENT);SetTextColor(dc,g_instrumentFontColorOverride?g_instrumentFontColor:label);HFONT nf=CreateFont(g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,_T("Segoe UI"));HFONT no=(HFONT)SelectObject(dc,nf);DrawText(dc,name,-1,&nr,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_END_ELLIPSIS|DT_NOPREFIX);SelectObject(dc,no);DeleteObject(nf);}
+      if(g_trackMode&&g_loaded){RECT vr={24,labelY-2,48,labelY+2};FillRectColor(dc,vr,RGB(35,32,25));RECT pr={54,labelY-2,78,labelY+2};FillRectColor(dc,pr,RGB(35,32,25));}
       DrawLine(dc,timelineX,y+2,timelineR,line);
       for(int n=g_firstVisibleNote;n<=g_lastVisibleNote;++n)if(n%12==0){int mx=NotePixelX(n,width),half=ActiveLineThickness()/2;RECT mr={mx,y+2-half,mx+ActiveNotePixelW(),y+2-half+ActiveLineThickness()};FillRectColor(dc,mr,n==60?g_linesC3Color:g_linesCColor);}
     }

@@ -6,8 +6,8 @@
 // ============================================================
 
 #define WIN32_LEAN_AND_MEAN
-/* v1.016: positive pitchbend starts at note right edge; negative at note left edge. */
-/* Build packaging synchronized to v1.016 workflow. */
+/* v1.1: CC11 Expression dynamically controls classic note height and Onde diameter. */
+/* Build packaging synchronized to v1.1 workflow. */
 /* v1.010a: horizontal note geometry uses one NotePixelW unit per MIDI note. */
 #include <windows.h>
 #include <objidl.h>
@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.016");
+static const TCHAR VERSION[] = _T("v1.1");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -73,6 +73,7 @@ static std::vector<std::vector<int>> g_trackNoteChannel;
 static std::vector<std::vector<unsigned long long>> g_trackNoteDisplayUntil;
 static std::vector<std::vector<int>> g_trackNoteDisplayVelocity;
 static std::vector<int> g_trackExpression,g_trackPan,g_trackCC85;
+static std::vector<unsigned char> g_trackExpressionSeen;
 static std::vector<unsigned char> g_trackCC85Seen;
 static COLORREF g_verticalPanCenterLine=RGB(110,100,75);
 static COLORREF g_midiLinearControlsColor=RGB(205,150,55);
@@ -87,6 +88,8 @@ static int g_pitchbendLineH = 2;
 static int g_fullScreenPitchbendLineH = 2;
 static int g_ondePitchbendLineH = 2;
 static int g_fullScreenOndePitchbendLineH = 2;
+static int g_noteCC11H1=0,g_noteCC11H2=0;
+static int g_ondeNoteCC11D1=0,g_ondeNoteCC11D2=0;
 static COLORREF g_pitchbendColor = RGB(205,150,55);
 static int g_channelCC85[MIDI_CHANNELS] = {};
 static unsigned char g_channelCC85Seen[MIDI_CHANNELS] = {};
@@ -453,6 +456,10 @@ static void LoadInterfaceColors() {
     if (g_progressHeight < 2) g_progressHeight = 2;
     if (g_progressHeight > 28) g_progressHeight = 28;
     TCHAR notePixelWH[64]={};
+    TCHAR noteCC11Range[64]={};
+    if(GetIniValueAnySection(_T("NoteCC11H1H2"),noteCC11Range,64,_T(""))&&_stscanf_s(noteCC11Range,_T(" %d , %d"),&g_noteCC11H1,&g_noteCC11H2)==2){if(g_noteCC11H1<0)g_noteCC11H1=0;if(g_noteCC11H2<0)g_noteCC11H2=0;if(g_noteCC11H1>64)g_noteCC11H1=64;if(g_noteCC11H2>64)g_noteCC11H2=64;if(g_noteCC11H1>g_noteCC11H2)std::swap(g_noteCC11H1,g_noteCC11H2);}
+    TCHAR ondeNoteCC11Range[64]={};
+    if(GetIniValueAnySection(_T("OndeNoteCC11D1D2"),ondeNoteCC11Range,64,_T(""))&&_stscanf_s(ondeNoteCC11Range,_T(" %d , %d"),&g_ondeNoteCC11D1,&g_ondeNoteCC11D2)==2){if(g_ondeNoteCC11D1<0)g_ondeNoteCC11D1=0;if(g_ondeNoteCC11D2<0)g_ondeNoteCC11D2=0;if(g_ondeNoteCC11D1>64)g_ondeNoteCC11D1=64;if(g_ondeNoteCC11D2>64)g_ondeNoteCC11D2=64;if(g_ondeNoteCC11D1>g_ondeNoteCC11D2)std::swap(g_ondeNoteCC11D1,g_ondeNoteCC11D2);}
     if(GetIniValueAnySection(_T("NotePixelWH"),notePixelWH,64,_T(""))) {
         int nw=4,nh=6;
         if(_stscanf_s(notePixelWH,_T(" %d , %d"),&nw,&nh)==2) {
@@ -669,6 +676,7 @@ static void ClearPlayback() {
     std::fill(g_trackCC85.begin(),g_trackCC85.end(),0);std::fill(g_trackCC85Seen.begin(),g_trackCC85Seen.end(),0);
     for(int ch=0;ch<MIDI_CHANNELS;++ch)SendMidiShort((unsigned char)(0xE0|ch),0,64);
     std::fill(g_trackExpression.begin(),g_trackExpression.end(),127);
+    std::fill(g_trackExpressionSeen.begin(),g_trackExpressionSeen.end(),0);
     std::fill(g_trackPan.begin(),g_trackPan.end(),64);
     memset(g_velocity, 0, sizeof(g_velocity));
     for(size_t t=0;t<g_trackActive.size();++t){std::fill(g_trackNoteDisplayUntil[t].begin(),g_trackNoteDisplayUntil[t].end(),0);std::fill(g_trackNoteDisplayVelocity[t].begin(),g_trackNoteDisplayVelocity[t].end(),0);std::fill(g_trackNoteChannel[t].begin(),g_trackNoteChannel[t].end(),-1);std::fill(g_trackActive[t].begin(),g_trackActive[t].end(),0);std::fill(g_trackPercussionActive[t].begin(),g_trackPercussionActive[t].end(),0);std::fill(g_trackSustainHeld[t].begin(),g_trackSustainHeld[t].end(),0);std::fill(g_trackVelocity[t].begin(),g_trackVelocity[t].end(),0);std::fill(g_trackPercussionVelocity[t].begin(),g_trackPercussionVelocity[t].end(),0);}
@@ -874,6 +882,7 @@ static bool LoadMidiFile(const TCHAR* path) {
     g_trackVelocity.assign(g_tracks.size(),std::vector<int>(MIDI_NOTES,0));
     g_trackPercussionVelocity.assign(g_tracks.size(),std::vector<int>(MIDI_NOTES,0));
     g_trackExpression.assign(g_tracks.size(),127);
+    g_trackExpressionSeen.assign(g_tracks.size(),0);
     g_trackPan.assign(g_tracks.size(),64);
     g_trackCC85.assign(g_tracks.size(),0);g_trackCC85Seen.assign(g_tracks.size(),0);
     g_midiText.swap(midiText);
@@ -936,7 +945,8 @@ static RECT NoteRect(int row,int note,int clientWidth){
  int shift=percu?(g_fullscreen?g_fullScreenPercuSharpPixelShift:g_percuSharpPixelShift):ActiveSharpPixelShift();
  int x=NotePixelX(note,clientWidth),y=DisplayLineTop(row)-h;
  int pitchClass=note%12;if(pitchClass==1||pitchClass==3||pitchClass==6||pitchClass==8||pitchClass==10)y-=shift;
- if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;int shift=g_fullscreen?g_fullScreenOndePixelShift:g_ondePixelShift;int cx=x+w/2;int y=DisplayRowY(row)-d-shift;return RECT{cx-d/2,y,cx-d/2+d,y+d};}
+ if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;if(g_ondeNoteCC11D1!=0||g_ondeNoteCC11D2!=0){if((size_t)row<g_trackExpressionSeen.size()&&g_trackExpressionSeen[row])d=g_ondeNoteCC11D1+((g_ondeNoteCC11D2-g_ondeNoteCC11D1)*g_trackExpression[row]+63)/127;}if(d<1)return RECT{-100,-100,-96,-94};int shift=g_fullscreen?g_fullScreenOndePixelShift:g_ondePixelShift;int cx=x+w/2;int y=DisplayRowY(row)-d-shift;return RECT{cx-d/2,y,cx-d/2+d,y+d};}
+ if(g_trackMode&&(g_noteCC11H1!=0||g_noteCC11H2!=0)&&(size_t)row<g_trackExpressionSeen.size()&&g_trackExpressionSeen[row]){h=g_noteCC11H1+((g_noteCC11H2-g_noteCC11H1)*g_trackExpression[row]+63)/127;if(h<1)return RECT{-100,-100,-96,-94};y=DisplayLineTop(row)-h;}
  RECT r={x,y,x+w,y+h};return r;
 }
 static int ProgressWidth(int clientWidth) {
@@ -1016,7 +1026,7 @@ static void AdvancePlayback(HWND hwnd) {
         } else if (e.type == 5) {
             SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
             if(e.a==64){bool on=e.b>=65;if(g_sustain[e.channel]&&!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)if(g_sustainHeld[e.channel][n]){g_sustainHeld[e.channel][n]=0;g_noteDisplayUntil[e.channel][n]=0;if(g_miniMode){int mt=MiniScreenTop();int my=mt+1+(MIDI_CHANNELS-1-e.channel)*2;int mx=MINI_SCREEN_X+1+n;RECT mr={mx,my,mx+1,my+1};InvalidateRect(hwnd,&mr,FALSE);}else if(!g_trackMode){RECT nr=NoteRect(e.channel,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackSustainHeld[tr][n]&&g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;g_trackNoteDisplayUntil[tr][n]=0;g_trackNoteChannel[tr][n]=-1;if(!g_miniMode&&g_trackMode){RECT nr=NoteRect((int)tr,n,client.right);InvalidateRect(hwnd,&nr,FALSE);}}}else if(!g_sustain[e.channel]&&on)g_sustain[e.channel]=1;}
-            if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11)g_trackExpression[e.track]=e.b;
+            if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11){g_trackExpression[e.track]=e.b;g_trackExpressionSeen[e.track]=1;RECT er={0,DisplayRowY(e.track)-DisplayRowStep(),client.right,DisplayRowY(e.track)+DisplayRowStep()};InvalidateRect(hwnd,&er,FALSE);}
             if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10){g_trackPan[e.track]=e.b;RECT cr={22,DisplayRowY(e.track)-7,82,DisplayRowY(e.track)+9};InvalidateRect(hwnd,&cr,FALSE);}
             if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}RECT rr={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&rr,FALSE);}
         } else if (e.type == 6) {
@@ -1096,7 +1106,7 @@ static void SeekPlaybackToUsec(HWND hwnd, unsigned long long target) {
         if(e.type==1){g_active[e.channel][e.a]=1;g_sustainHeld[e.channel][e.a]=0;g_velocity[e.channel][e.a]=e.b;g_noteDisplayUntil[e.channel][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_noteDisplayVelocity[e.channel][e.a]=e.b;if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackNoteChannel[e.track][e.a]=e.channel;g_trackSustainHeld[e.track][e.a]=0;g_trackNoteDisplayUntil[e.track][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_trackNoteDisplayVelocity[e.track][e.a]=e.b;if(e.channel==9){g_trackPercussionActive[e.track][e.a]=1;g_trackPercussionVelocity[e.track][e.a]=e.b;}else{g_trackActive[e.track][e.a]=1;g_trackVelocity[e.track][e.a]=e.b;}}}
         else if(e.type==0){g_active[e.channel][e.a]=0;g_velocity[e.channel][e.a]=0;if(g_sustain[e.channel])g_sustainHeld[e.channel][e.a]=1;if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackSustainHeld[e.track][e.a]=g_sustain[e.channel]?1:0;g_trackActive[e.track][e.a]=0;g_trackPercussionActive[e.track][e.a]=0;g_trackVelocity[e.track][e.a]=0;g_trackPercussionVelocity[e.track][e.a]=0;if(target>=g_trackNoteDisplayUntil[e.track][e.a])g_trackNoteChannel[e.track][e.a]=-1;}}
         else if (e.type == 2) g_program[e.channel] = e.a;
-        else if (e.type == 5) { SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); if(e.a==64){bool on=e.b>=65;if(!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)g_sustainHeld[e.channel][n]=0;for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;if(target>=g_trackNoteDisplayUntil[tr][n])g_trackNoteChannel[tr][n]=-1;}}else g_sustain[e.channel]=1;} if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11)g_trackExpression[e.track]=e.b; if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10)g_trackPan[e.track]=e.b; if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}} }
+        else if (e.type == 5) { SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); if(e.a==64){bool on=e.b>=65;if(!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)g_sustainHeld[e.channel][n]=0;for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;if(target>=g_trackNoteDisplayUntil[tr][n])g_trackNoteChannel[tr][n]=-1;}}else g_sustain[e.channel]=1;} if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11){g_trackExpression[e.track]=e.b;g_trackExpressionSeen[e.track]=1;} if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10)g_trackPan[e.track]=e.b; if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}} }
         else if (e.type == 6) { SendMidiShort((unsigned char)(0xE0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); int bend=((e.b&0x7f)<<7)|(e.a&0x7f); g_pitchBend[e.channel]=bend-8192; }
         else if (e.type == 3) g_currentTempo = (unsigned int)e.a;
         else if (e.type == 4) { g_currentTimeNumerator = (unsigned char)e.a; g_currentTimeDenominatorPower = (unsigned char)e.b; }

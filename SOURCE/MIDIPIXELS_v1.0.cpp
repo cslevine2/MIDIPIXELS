@@ -6,7 +6,7 @@
 // ============================================================
 
 #define WIN32_LEAN_AND_MEAN
-/* v1.1: CC11 Expression dynamically controls classic note height and Onde diameter. */
+/* v1.11: independent fullscreen CC11 geometry ranges. */
 /* Build packaging synchronized to v1.1 workflow. */
 /* v1.010a: horizontal note geometry uses one NotePixelW unit per MIDI note. */
 #include <windows.h>
@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.1");
+static const TCHAR VERSION[] = _T("v1.11");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -90,6 +90,8 @@ static int g_ondePitchbendLineH = 2;
 static int g_fullScreenOndePitchbendLineH = 2;
 static int g_noteCC11H1=0,g_noteCC11H2=0;
 static int g_ondeNoteCC11D1=0,g_ondeNoteCC11D2=0;
+static int g_fullScreenNoteCC11H1=0,g_fullScreenNoteCC11H2=0;
+static int g_fullScreenOndeNoteCC11D1=0,g_fullScreenOndeNoteCC11D2=0;
 static COLORREF g_pitchbendColor = RGB(205,150,55);
 static int g_channelCC85[MIDI_CHANNELS] = {};
 static unsigned char g_channelCC85Seen[MIDI_CHANNELS] = {};
@@ -460,6 +462,10 @@ static void LoadInterfaceColors() {
     if(GetIniValueAnySection(_T("NoteCC11H1H2"),noteCC11Range,64,_T(""))&&_stscanf_s(noteCC11Range,_T(" %d , %d"),&g_noteCC11H1,&g_noteCC11H2)==2){if(g_noteCC11H1<0)g_noteCC11H1=0;if(g_noteCC11H2<0)g_noteCC11H2=0;if(g_noteCC11H1>64)g_noteCC11H1=64;if(g_noteCC11H2>64)g_noteCC11H2=64;if(g_noteCC11H1>g_noteCC11H2)std::swap(g_noteCC11H1,g_noteCC11H2);}
     TCHAR ondeNoteCC11Range[64]={};
     if(GetIniValueAnySection(_T("OndeNoteCC11D1D2"),ondeNoteCC11Range,64,_T(""))&&_stscanf_s(ondeNoteCC11Range,_T(" %d , %d"),&g_ondeNoteCC11D1,&g_ondeNoteCC11D2)==2){if(g_ondeNoteCC11D1<0)g_ondeNoteCC11D1=0;if(g_ondeNoteCC11D2<0)g_ondeNoteCC11D2=0;if(g_ondeNoteCC11D1>64)g_ondeNoteCC11D1=64;if(g_ondeNoteCC11D2>64)g_ondeNoteCC11D2=64;if(g_ondeNoteCC11D1>g_ondeNoteCC11D2)std::swap(g_ondeNoteCC11D1,g_ondeNoteCC11D2);}
+    g_fullScreenNoteCC11H1=g_noteCC11H1;g_fullScreenNoteCC11H2=g_noteCC11H2;
+    TCHAR fullNoteCC11Range[64]={};if(GetIniValueAnySection(_T("FullScreen_NoteCC11H1H2"),fullNoteCC11Range,64,_T(""))&&_stscanf_s(fullNoteCC11Range,_T(" %d , %d"),&g_fullScreenNoteCC11H1,&g_fullScreenNoteCC11H2)==2){if(g_fullScreenNoteCC11H1<0)g_fullScreenNoteCC11H1=0;if(g_fullScreenNoteCC11H2<0)g_fullScreenNoteCC11H2=0;if(g_fullScreenNoteCC11H1>64)g_fullScreenNoteCC11H1=64;if(g_fullScreenNoteCC11H2>64)g_fullScreenNoteCC11H2=64;if(g_fullScreenNoteCC11H1>g_fullScreenNoteCC11H2)std::swap(g_fullScreenNoteCC11H1,g_fullScreenNoteCC11H2);}
+    g_fullScreenOndeNoteCC11D1=g_ondeNoteCC11D1;g_fullScreenOndeNoteCC11D2=g_ondeNoteCC11D2;
+    TCHAR fullOndeNoteCC11Range[64]={};if(GetIniValueAnySection(_T("FullScreen_OndeNoteCC11D1D2"),fullOndeNoteCC11Range,64,_T(""))&&_stscanf_s(fullOndeNoteCC11Range,_T(" %d , %d"),&g_fullScreenOndeNoteCC11D1,&g_fullScreenOndeNoteCC11D2)==2){if(g_fullScreenOndeNoteCC11D1<0)g_fullScreenOndeNoteCC11D1=0;if(g_fullScreenOndeNoteCC11D2<0)g_fullScreenOndeNoteCC11D2=0;if(g_fullScreenOndeNoteCC11D1>64)g_fullScreenOndeNoteCC11D1=64;if(g_fullScreenOndeNoteCC11D2>64)g_fullScreenOndeNoteCC11D2=64;if(g_fullScreenOndeNoteCC11D1>g_fullScreenOndeNoteCC11D2)std::swap(g_fullScreenOndeNoteCC11D1,g_fullScreenOndeNoteCC11D2);}
     if(GetIniValueAnySection(_T("NotePixelWH"),notePixelWH,64,_T(""))) {
         int nw=4,nh=6;
         if(_stscanf_s(notePixelWH,_T(" %d , %d"),&nw,&nh)==2) {
@@ -945,8 +951,9 @@ static RECT NoteRect(int row,int note,int clientWidth){
  int shift=percu?(g_fullscreen?g_fullScreenPercuSharpPixelShift:g_percuSharpPixelShift):ActiveSharpPixelShift();
  int x=NotePixelX(note,clientWidth),y=DisplayLineTop(row)-h;
  int pitchClass=note%12;if(pitchClass==1||pitchClass==3||pitchClass==6||pitchClass==8||pitchClass==10)y-=shift;
- if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;if(g_ondeNoteCC11D1!=0||g_ondeNoteCC11D2!=0){if((size_t)row<g_trackExpressionSeen.size()&&g_trackExpressionSeen[row])d=g_ondeNoteCC11D1+((g_ondeNoteCC11D2-g_ondeNoteCC11D1)*g_trackExpression[row]+63)/127;}if(d<1)return RECT{-100,-100,-96,-94};int shift=g_fullscreen?g_fullScreenOndePixelShift:g_ondePixelShift;int cx=x+w/2;int y=DisplayRowY(row)-d-shift;return RECT{cx-d/2,y,cx-d/2+d,y+d};}
- if(g_trackMode&&(g_noteCC11H1!=0||g_noteCC11H2!=0)&&(size_t)row<g_trackExpressionSeen.size()&&g_trackExpressionSeen[row]){h=g_noteCC11H1+((g_noteCC11H2-g_noteCC11H1)*g_trackExpression[row]+63)/127;if(h<1)return RECT{-100,-100,-96,-94};y=DisplayLineTop(row)-h;}
+ if(g_trackMode&&IsOndeMartenotTrack(row)){int d=g_fullscreen?g_fullScreenOndePixelDiameter:g_ondePixelDiameter;int d1=g_fullscreen?g_fullScreenOndeNoteCC11D1:g_ondeNoteCC11D1,d2=g_fullscreen?g_fullScreenOndeNoteCC11D2:g_ondeNoteCC11D2;if(d1!=0||d2!=0){if((size_t)row<g_trackExpressionSeen.size()&&g_trackExpressionSeen[row])d=d1+((d2-d1)*g_trackExpression[row]+63)/127;}if(d<1)return RECT{-100,-100,-96,-94};int shift=g_fullscreen?g_fullScreenOndePixelShift:g_ondePixelShift;int cx=x+w/2;int y=DisplayRowY(row)-d-shift;return RECT{cx-d/2,y,cx-d/2+d,y+d};}
+ int h1=g_fullscreen?g_fullScreenNoteCC11H1:g_noteCC11H1,h2=g_fullscreen?g_fullScreenNoteCC11H2:g_noteCC11H2;
+ if(g_trackMode&&(h1!=0||h2!=0)&&(size_t)row<g_trackExpressionSeen.size()&&g_trackExpressionSeen[row]){h=h1+((h2-h1)*g_trackExpression[row]+63)/127;if(h<1)return RECT{-100,-100,-96,-94};y=DisplayLineTop(row)-h;}
  RECT r={x,y,x+w,y+h};return r;
 }
 static int ProgressWidth(int clientWidth) {

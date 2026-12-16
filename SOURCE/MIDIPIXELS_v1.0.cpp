@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.111c");
+static const TCHAR VERSION[] = _T("v1.111d");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1870,8 +1870,8 @@ static void BeginSettingsTransaction() {
         }
     }
     // Keep settings without a dedicated page control in the preset transaction.
-    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize")};
-    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer")};
+    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH")};
+    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer"),_T("Display")};
     for(int k=0;k<3;++k){TCHAR value[128]={};GetIniValueAnySection(extraPresetKeys[k],value,128,_T(""));
       SettingsValue item;item.section=extraPresetSections[k];item.key=extraPresetKeys[k];item.value=value;
       g_settingsOriginal.push_back(item);g_settingsDraft.push_back(item); }
@@ -1964,8 +1964,8 @@ static void ApplyUserPresetFile(HWND owner,const TCHAR* fileName) {
             SetDraftSettingValue(g_settingItems[i].section,g_settingItems[i].key,value);
         }
     }
-    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize")};
-    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer")};
+    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH")};
+    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer"),_T("Display")};
     for(int k=0;k<3;++k){TCHAR value[128]={};std::basic_string<TCHAR> fallback=GetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],_T(""));
       GetProfileValueAnySection(path,extraPresetKeys[k],value,128,fallback.c_str());
       SetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],value); }
@@ -2026,8 +2026,8 @@ static void LoadUserPreset(HWND hwnd,const TCHAR* fileName) {
             SetDraftSettingValue(g_settingItems[i].section,g_settingItems[i].key,value);
         }
     }
-    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize")};
-    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer")};
+    const TCHAR* extraPresetKeys[]={_T("InstrumentFontColor"),_T("g_buttonsFontSize"),_T("g_modeFontSize"),_T("InterlinesH")};
+    const TCHAR* extraPresetSections[]={_T("Interface"),_T("Footer"),_T("Footer"),_T("Display")};
     for(int k=0;k<3;++k){TCHAR value[128]={};std::basic_string<TCHAR> fallback=GetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],_T(""));
       GetProfileValueAnySection(path,extraPresetKeys[k],value,128,fallback.c_str());
       SetDraftSettingValue(extraPresetSections[k],extraPresetKeys[k],value); }

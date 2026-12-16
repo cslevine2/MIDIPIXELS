@@ -2015,7 +2015,7 @@ static void ApplyUserPresetFile(HWND owner,const TCHAR* fileName) {
         _T("FullScreen_OndePixelDiameter"),_T("FullScreen_OndePixelShift"),
         _T("FullScreen_NoteCC11H1H2"),_T("FullScreen_OndeNoteCC11D1D2"),
         _T("FullScreen_SharpPixelShift"),_T("FullScreen_DisplayRowY"),
-        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize")
+        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize"),_T("LeftdisplayCC")
     };
     const TCHAR* extraPresetSections[]={
         _T("Interface"),_T("Footer"),_T("Footer"),_T("Display"),
@@ -2095,7 +2095,7 @@ static void LoadUserPreset(HWND hwnd,const TCHAR* fileName) {
         _T("FullScreen_OndePixelDiameter"),_T("FullScreen_OndePixelShift"),
         _T("FullScreen_NoteCC11H1H2"),_T("FullScreen_OndeNoteCC11D1D2"),
         _T("FullScreen_SharpPixelShift"),_T("FullScreen_DisplayRowY"),
-        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize")
+        _T("FullScreen_TrackTitleFontSize"),_T("FullScreen_InstrumentFontSize"),_T("LeftdisplayCC")
     };
     const TCHAR* extraPresetSections[]={
         _T("Interface"),_T("Footer"),_T("Footer"),_T("Display"),

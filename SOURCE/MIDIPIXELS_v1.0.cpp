@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.131");
+static const TCHAR VERSION[] = _T("v1.123");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1125,7 +1125,7 @@ static void AdvancePlayback(HWND hwnd) {
             if(g_pitchBendDisplay||g_trackMode){RECT br={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&br,FALSE);}
         } else {
             bool harpTrack=e.track>=0&&(size_t)e.track<g_tracks.size()&&IsHarpeTrack(e.track);
-            if(harpTrack){int pedal=0,value=0;if(HarpePedalCommand(e.a,pedal,value)){if(e.type==1){if(g_harpePedals[e.track][pedal]!=value){g_harpePedals[e.track][pedal]=value;if(!g_miniMode&&g_trackMode){DestroyBackBuffer();int rowY=DisplayRowY(e.track);int half=ActiveLineThickness()/2+3;RECT hr={0,rowY-half,client.right,rowY+half+1};InvalidateRect(hwnd,&hr,FALSE);}}}continue;}}
+            if(harpTrack){int pedal=0,value=0;if(HarpePedalCommand(e.a,pedal,value)){if(e.type==1){if(g_harpePedals[e.track][pedal]!=value){g_harpePedals[e.track][pedal]=value;if(!g_miniMode&&g_trackMode){DestroyBackBuffer();int rowY=DisplayRowY(e.track);int half=ActiveLineThickness()/2+3;RECT hr={0,rowY-half,client.right,rowY+half+1};InvalidateRect(hwnd,&hr,FALSE);RECT pedalMini={16,7,90,23};InvalidateRect(hwnd,&pedalMini,FALSE);}}}continue;}}
             int outputNote=e.a;
             if(harpTrack&&e.type==1){outputNote=HarpeTransposeNote(e.track,e.a);if(outputNote<0)outputNote=0;if(outputNote>127)outputNote=127;}
             else if(harpTrack&&e.type==0&&!g_harpeNoteMap[e.track][e.channel][e.a].empty()){outputNote=g_harpeNoteMap[e.track][e.channel][e.a].back();g_harpeNoteMap[e.track][e.channel][e.a].pop_back();}
@@ -1686,6 +1686,24 @@ static void DrawNotePitchBend(HDC dc,const RECT& noteRect,int bend,int semitones
     MoveToEx(dc,x1,y,NULL);LineTo(dc,x2,y);
     SelectObject(dc,old);DeleteObject(pen);
 }
+static void DrawHarpePedalMini(HDC dc) {
+    if(!g_loaded||!g_trackMode||g_miniMode)return;
+    int harpTrack=-1;
+    for(size_t t=0;t<g_tracks.size()&&t<g_harpePedals.size();++t)if(IsHarpeTrack((int)t)){harpTrack=(int)t;break;}
+    if(harpTrack<0)return;
+    // Compact pixel-style pedal console: D C B | E F G A.
+    static const int x[7]={22,31,40,55,64,73,82};
+    for(int p=0;p<7;++p){
+        int cx=x[p],cy=13;
+        COLORREF color=p==1?RGB(235,45,45):(p==4?RGB(55,125,245):RGB(205,190,155));
+        FillRectColor(dc,RECT{cx-3,cy-5,cx+4,cy-4},RGB(105,105,105));
+        FillRectColor(dc,RECT{cx-3,cy+5,cx+4,cy+6},RGB(105,105,105));
+        FillRectColor(dc,RECT{cx,cy-5,cx+1,cy+6},RGB(105,105,105));
+        int markerY=cy-g_harpePedals[harpTrack][p]*4-1;
+        FillRectColor(dc,RECT{cx-2,markerY,cx+3,markerY+2},color);
+    }
+    FillRectColor(dc,RECT{47,8,48,21},RGB(100,100,100));
+}
 static void Paint(HWND hwnd) {
     PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps);
     RECT cr; GetClientRect(hwnd, &cr);
@@ -1736,6 +1754,7 @@ static void Paint(HWND hwnd) {
     else FillRectColor(dc, ps.rcPaint, g_uiBackground);
     // Metadata is dynamic (not part of the cached static background).
     DrawMetadataBlock(dc,cr.right,cr.bottom);
+    DrawHarpePedalMini(dc);
 
     const int timelineX = 225, timelineR = cr.right - 28, rowTop = 34, rowH = DisplayRowStep();
     int headerY = rowTop + DisplayRowCount() * rowH + 4;

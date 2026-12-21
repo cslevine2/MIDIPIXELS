@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.13");
+static const TCHAR VERSION[] = _T("v1.131");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1125,7 +1125,7 @@ static void AdvancePlayback(HWND hwnd) {
             if(g_pitchBendDisplay||g_trackMode){RECT br={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&br,FALSE);}
         } else {
             bool harpTrack=e.track>=0&&(size_t)e.track<g_tracks.size()&&IsHarpeTrack(e.track);
-            if(harpTrack){int pedal=0,value=0;if(HarpePedalCommand(e.a,pedal,value)){if(e.type==1){g_harpePedals[e.track][pedal]=value;RECT hr={220,30,client.right,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&hr,FALSE);}continue;}}
+            if(harpTrack){int pedal=0,value=0;if(HarpePedalCommand(e.a,pedal,value)){if(e.type==1){if(g_harpePedals[e.track][pedal]!=value){g_harpePedals[e.track][pedal]=value;if(!g_miniMode&&g_trackMode){DestroyBackBuffer();int rowY=DisplayRowY(e.track);int half=ActiveLineThickness()/2+3;RECT hr={0,rowY-half,client.right,rowY+half+1};InvalidateRect(hwnd,&hr,FALSE);}}}continue;}}
             int outputNote=e.a;
             if(harpTrack&&e.type==1){outputNote=HarpeTransposeNote(e.track,e.a);if(outputNote<0)outputNote=0;if(outputNote>127)outputNote=127;}
             else if(harpTrack&&e.type==0&&!g_harpeNoteMap[e.track][e.channel][e.a].empty()){outputNote=g_harpeNoteMap[e.track][e.channel][e.a].back();g_harpeNoteMap[e.track][e.channel][e.a].pop_back();}

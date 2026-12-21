@@ -1,4 +1,4 @@
-# MIDIPIXELS v1.13
+# MIDIPIXELS v1.131
 name: Build MIDI PIXEL (Windows)
 
 on:
@@ -41,7 +41,7 @@ jobs:
           if (-not $vs) { throw "Visual Studio installation not found." }
           $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvarsall.bat"
           if (-not (Test-Path $vcvars)) { throw "MSVC environment script not found: $vcvars" }
-          $exe = "MIDIPIXELS_v1.13.EXE"
+          $exe = "MIDIPIXELS_v1.131.EXE"
           $resource = "MIDI_PIXEL.res"
           $command = "`"$vcvars`" x86 && rc /nologo /fo $resource RESOURCES\MIDIPIXEL_v0.4.rc && cl /nologo /O2 /MT /W4 /DWIN32_LEAN_AND_MEAN SOURCE\MIDIPIXELS_v1.0.cpp $resource /link /SUBSYSTEM:WINDOWS /OUT:$exe user32.lib gdi32.lib comdlg32.lib winmm.lib shell32.lib gdiplus.lib comctl32.lib ole32.lib"
           cmd.exe /d /c $command
@@ -51,9 +51,9 @@ jobs:
       - name: Assemble versioned package
         shell: powershell
         run: |
-          $package = "PACKAGE_v1.13"
+          $package = "PACKAGE_v1.131"
           New-Item -ItemType Directory -Force -Path $package | Out-Null
-          Copy-Item "MIDIPIXELS_v1.13.EXE" "$package\"
+          Copy-Item "MIDIPIXELS_v1.131.EXE" "$package\"
           Copy-Item "SETTINGS.INI" "$package\SETTINGS.INI"
           if (Test-Path "MIDIOUT.INI") { Copy-Item "MIDIOUT.INI" "$package\" }
           New-Item -ItemType Directory -Force -Path "$package\datas programme" | Out-Null
@@ -69,15 +69,15 @@ jobs:
           Copy-Item "SOURCE\MIDIPIXELS_v1.0.cpp" "$package\infos\programme_source\MIDIPIXELS.cpp"
           Copy-Item "RESOURCES\Midipixel.ico" "$package\infos\"
           if (-not (Test-Path "$package\SETTINGS.INI")) { throw "Versioned SETTINGS.INI missing." }
-          Compress-Archive -Path "$package\*" -DestinationPath "PACKAGE_v1.13.zip" -Force
-          if (-not (Test-Path "PACKAGE_v1.13.zip")) { throw "Versioned ZIP was not produced." }
+          Compress-Archive -Path "$package\*" -DestinationPath "PACKAGE_v1.131.zip" -Force
+          if (-not (Test-Path "PACKAGE_v1.131.zip")) { throw "Versioned ZIP was not produced." }
 
       - name: Upload versioned package
         uses: actions/upload-artifact@v4
         with:
-          name: MIDIPIXELS_v1.13
+          name: MIDIPIXELS_v1.131
           path: |
-            PACKAGE_v1.13\
-            PACKAGE_v1.13.zip
+            PACKAGE_v1.131\
+            PACKAGE_v1.131.zip
           if-no-files-found: error
           retention-days: 30

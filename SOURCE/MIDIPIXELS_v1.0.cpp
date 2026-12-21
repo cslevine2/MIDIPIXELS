@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.12");
+static const TCHAR VERSION[] = _T("v1.13");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -80,6 +80,9 @@ static COLORREF g_verticalPanCenterLine=RGB(110,100,75);
 static COLORREF g_midiLinearControlsColor=RGB(205,150,55);
 static bool g_trackMode=false;
 static std::vector<std::string> g_ondeTrackKeywords;
+static std::vector<std::string> g_harpeTrackKeywords;
+static std::vector<std::vector<int>> g_harpePedals;
+static std::vector<std::vector<std::vector<std::vector<int>>>> g_harpeNoteMap;
 static COLORREF g_percussionColor=RGB(230,110,190);
 static int g_velocity[MIDI_CHANNELS][MIDI_NOTES] = {};
 static int g_pitchBend[MIDI_CHANNELS] = {}; // MIDI Pitch Bend: -8192..+8191
@@ -313,6 +316,25 @@ static void LoadInstrumentDisplaySettings() {
          else if(ch==0xE9||ch==0xC9)key[i]='E';
      }
      if(!key.empty())g_ondeTrackKeywords.push_back(key);
+ }
+ TCHAR harpKeywords[1024]={};
+ GetIniValueAnySection(_T("HarpeTrackKeywords"),harpKeywords,1024,_T("HARPE"));
+ char harpText[2048]={};
+#ifdef UNICODE
+ WideCharToMultiByte(CP_ACP,0,harpKeywords,-1,harpText,(int)sizeof(harpText),NULL,NULL);
+#else
+ lstrcpynA(harpText,harpKeywords,(int)sizeof(harpText));
+#endif
+ g_harpeTrackKeywords.clear();
+ context=NULL;
+ for(char* token=strtok_s(harpText,",",&context);token;token=strtok_s(NULL,",",&context)) {
+     std::string key=token;
+     size_t first=key.find_first_not_of(" \t\r\n");
+     if(first==std::string::npos)continue;
+     size_t last=key.find_last_not_of(" \t\r\n");
+     key=key.substr(first,last-first+1);
+     for(size_t i=0;i<key.size();++i)if(key[i]>='a'&&key[i]<='z')key[i]=(char)(key[i]-'a'+'A');
+     if(!key.empty())g_harpeTrackKeywords.push_back(key);
  }
 }
 static void SaveInstrumentDisplaySettings() {
@@ -704,6 +726,8 @@ static void ClearPlayback() {
     memset(g_noteDisplayUntil,0,sizeof(g_noteDisplayUntil));
     memset(g_noteDisplayVelocity,0,sizeof(g_noteDisplayVelocity));
     memset(g_pitchBend,0,sizeof(g_pitchBend));
+    for(size_t t=0;t<g_harpePedals.size();++t)std::fill(g_harpePedals[t].begin(),g_harpePedals[t].end(),0);
+    for(size_t t=0;t<g_harpeNoteMap.size();++t)for(int ch=0;ch<MIDI_CHANNELS;++ch)for(int n=0;n<MIDI_NOTES;++n)g_harpeNoteMap[t][ch][n].clear();
     memset(g_channelCC85,0,sizeof(g_channelCC85));memset(g_channelCC85Seen,0,sizeof(g_channelCC85Seen));
     std::fill(g_trackCC85.begin(),g_trackCC85.end(),0);std::fill(g_trackCC85Seen.begin(),g_trackCC85Seen.end(),0);
     for(int ch=0;ch<MIDI_CHANNELS;++ch)SendMidiShort((unsigned char)(0xE0|ch),0,64);
@@ -909,6 +933,8 @@ static bool LoadMidiFile(const TCHAR* path) {
     g_events.swap(events);
     g_tracks.swap(tracks);
     g_trackActive.assign(g_tracks.size(),std::vector<unsigned char>(MIDI_NOTES,0));g_trackSustainHeld.assign(g_tracks.size(),std::vector<unsigned char>(MIDI_NOTES,0));
+    g_harpePedals.assign(g_tracks.size(),std::vector<int>(7,0));
+    g_harpeNoteMap.assign(g_tracks.size(),std::vector<std::vector<std::vector<int>>>(MIDI_CHANNELS,std::vector<std::vector<int>>(MIDI_NOTES)));
     g_trackNoteChannel.assign(g_tracks.size(),std::vector<int>(MIDI_NOTES,-1));
     g_trackNoteDisplayUntil.assign(g_tracks.size(),std::vector<unsigned long long>(MIDI_NOTES,0));
     g_trackNoteDisplayVelocity.assign(g_tracks.size(),std::vector<int>(MIDI_NOTES,0));
@@ -977,6 +1003,24 @@ static bool IsOndeMartenotTrack(int row){
  for(size_t k=0;k<g_ondeTrackKeywords.size();++k)
      if(!g_ondeTrackKeywords[k].empty()&&normalized.find(g_ondeTrackKeywords[k])!=std::string::npos)return true;
  return false;
+}
+static bool IsHarpeTrack(int row){
+ if(row<0||(size_t)row>=g_tracks.size())return false;
+ std::string name=g_tracks[row].name;
+ for(size_t i=0;i<name.size();++i){unsigned char ch=(unsigned char)name[i];if(ch>='a'&&ch<='z')name[i]=(char)(ch-'a'+'A');}
+ for(size_t k=0;k<g_harpeTrackKeywords.size();++k)if(!g_harpeTrackKeywords[k].empty()&&name.find(g_harpeTrackKeywords[k])!=std::string::npos)return true;
+ return false;
+}
+static bool HarpePedalCommand(int note,int& pedal,int& value){
+ static const int commands[7][3]={{30,32,34},{42,44,46},{54,56,58},{66,68,70},{78,80,82},{90,92,94},{102,104,106}};
+ for(int p=0;p<7;++p)for(int v=0;v<3;++v)if(note==commands[p][v]){pedal=p;value=v-1;return true;}
+ return false;
+}
+static int HarpeTransposeNote(int track,int note){
+ if(track<0||(size_t)track>=g_harpePedals.size()||!IsHarpeTrack(track))return note;
+ static const int pedalForPitchClass[12]={1,-1,0,-1,3,4,-1,5,-1,6,-1,2};
+ int pedal=pedalForPitchClass[note%12];
+ return pedal<0?note:note+g_harpePedals[track][pedal];
 }
 static int DisplayRowY(int row){int count=DisplayRowCount();int originY=g_fullscreen?g_fullScreenDisplayRowY:g_displayRowY;return originY+((g_trackMode&&g_loaded)?row:(count-1-row))*DisplayRowStep();}
 static int DisplayLineTop(int row){return DisplayRowY(row)+2-(ActiveLineThickness()/2);}
@@ -1080,28 +1124,26 @@ static void AdvancePlayback(HWND hwnd) {
             g_pitchBend[e.channel]=bend-8192;
             if(g_pitchBendDisplay||g_trackMode){RECT br={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&br,FALSE);}
         } else {
-            RECT oldRect = g_trackMode?NoteRect(e.track,e.a,client.right):NoteRect(e.channel,e.a,client.right);
-            if (e.type == 1) {
-                SendMidiShort((unsigned char)(0x90 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
-                g_active[e.channel][e.a]=1;g_sustainHeld[e.channel][e.a]=0;g_velocity[e.channel][e.a]=e.b;g_noteDisplayUntil[e.channel][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_noteDisplayVelocity[e.channel][e.a]=e.b;
-                if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackNoteChannel[e.track][e.a]=e.channel;g_trackSustainHeld[e.track][e.a]=0;g_trackNoteDisplayUntil[e.track][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_trackNoteDisplayVelocity[e.track][e.a]=e.b;if(e.channel==9){g_trackPercussionActive[e.track][e.a]=1;g_trackPercussionVelocity[e.track][e.a]=e.b;}else{g_trackActive[e.track][e.a]=1;g_trackVelocity[e.track][e.a]=e.b;}}
-            } else {
-                SendMidiShort((unsigned char)(0x80 | e.channel), (unsigned char)e.a, (unsigned char)e.b);
-                g_active[e.channel][e.a]=0;g_velocity[e.channel][e.a]=0;if(g_sustain[e.channel])g_sustainHeld[e.channel][e.a]=1;
-                if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackSustainHeld[e.track][e.a]=g_sustain[e.channel]?1:0;g_trackActive[e.track][e.a]=0;g_trackPercussionActive[e.track][e.a]=0;g_trackVelocity[e.track][e.a]=0;g_trackPercussionVelocity[e.track][e.a]=0;}
+            bool harpTrack=e.track>=0&&(size_t)e.track<g_tracks.size()&&IsHarpeTrack(e.track);
+            if(harpTrack&&e.type==1){int pedal=0,value=0;if(HarpePedalCommand(e.a,pedal,value)){g_harpePedals[e.track][pedal]=value;RECT hr={220,30,client.right,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&hr,FALSE);continue;}}
+            int outputNote=e.a;
+            if(harpTrack&&e.type==1)outputNote=HarpeTransposeNote(e.track,e.a);
+            else if(harpTrack&&e.type==0&&!g_harpeNoteMap[e.track][e.channel][e.a].empty()){outputNote=g_harpeNoteMap[e.track][e.channel][e.a].back();g_harpeNoteMap[e.track][e.channel][e.a].pop_back();}
+            RECT oldRect=g_trackMode?NoteRect(e.track,outputNote,client.right):NoteRect(e.channel,outputNote,client.right);
+            if(e.type==1){
+                if(harpTrack)g_harpeNoteMap[e.track][e.channel][e.a].push_back(outputNote);
+                SendMidiShort((unsigned char)(0x90|e.channel),(unsigned char)outputNote,(unsigned char)e.b);
+                g_active[e.channel][outputNote]=1;g_sustainHeld[e.channel][outputNote]=0;g_velocity[e.channel][outputNote]=e.b;g_noteDisplayUntil[e.channel][outputNote]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_noteDisplayVelocity[e.channel][outputNote]=e.b;
+                if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackNoteChannel[e.track][outputNote]=e.channel;g_trackSustainHeld[e.track][outputNote]=0;g_trackNoteDisplayUntil[e.track][outputNote]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_trackNoteDisplayVelocity[e.track][outputNote]=e.b;if(e.channel==9){g_trackPercussionActive[e.track][outputNote]=1;g_trackPercussionVelocity[e.track][outputNote]=e.b;}else{g_trackActive[e.track][outputNote]=1;g_trackVelocity[e.track][outputNote]=e.b;}}
+            }else{
+                SendMidiShort((unsigned char)(0x80|e.channel),(unsigned char)outputNote,(unsigned char)e.b);
+                g_active[e.channel][outputNote]=0;g_velocity[e.channel][outputNote]=0;if(g_sustain[e.channel])g_sustainHeld[e.channel][outputNote]=1;
+                if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackSustainHeld[e.track][outputNote]=g_sustain[e.channel]?1:0;g_trackActive[e.track][outputNote]=0;g_trackPercussionActive[e.track][outputNote]=0;g_trackVelocity[e.track][outputNote]=0;g_trackPercussionVelocity[e.track][outputNote]=0;}
             }
-            RECT newRect = g_trackMode?NoteRect(e.track,e.a,client.right):NoteRect(e.channel,e.a,client.right);
-            if(g_miniMode) {
-                int miniTop=MiniScreenTop();
-                int miniY=miniTop+1+(MIDI_CHANNELS-1-e.channel)*2;
-                int miniX=MINI_SCREEN_X+1+e.a;
-                RECT miniPixel={miniX,miniY,miniX+1,miniY+1};
-                InvalidateRect(hwnd,&miniPixel,FALSE);
-            } else {
-                InvalidateRect(hwnd, &oldRect, FALSE);
-                InvalidateRect(hwnd, &newRect, FALSE);
-            }
-            dynamicChanged = true;
+            RECT newRect=g_trackMode?NoteRect(e.track,outputNote,client.right):NoteRect(e.channel,outputNote,client.right);
+            if(g_miniMode){int miniTop=MiniScreenTop();int miniY=miniTop+1+(MIDI_CHANNELS-1-e.channel)*2;int miniX=MINI_SCREEN_X+1+outputNote;RECT mr={miniX,miniY,miniX+1,miniY+1};InvalidateRect(hwnd,&mr,FALSE);}
+            else{InvalidateRect(hwnd,&oldRect,FALSE);InvalidateRect(hwnd,&newRect,FALSE);}
+            dynamicChanged=true;
         }
     }
     for(int ch=0;ch<MIDI_CHANNELS;++ch)for(int n=0;n<MIDI_NOTES;++n)if(!g_active[ch][n]&&!g_sustainHeld[ch][n]&&g_noteDisplayUntil[ch][n]&&g_noteDisplayUntil[ch][n]<=g_elapsedUsec){
@@ -1148,8 +1190,17 @@ static void SeekPlaybackToUsec(HWND hwnd, unsigned long long target) {
     ClearPlayback();
     while (g_eventIndex < g_events.size() && g_events[g_eventIndex].usec <= target) {
         const MidiEvent& e = g_events[g_eventIndex++];
-        if(e.type==1){g_active[e.channel][e.a]=1;g_sustainHeld[e.channel][e.a]=0;g_velocity[e.channel][e.a]=e.b;g_noteDisplayUntil[e.channel][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_noteDisplayVelocity[e.channel][e.a]=e.b;if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackNoteChannel[e.track][e.a]=e.channel;g_trackSustainHeld[e.track][e.a]=0;g_trackNoteDisplayUntil[e.track][e.a]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_trackNoteDisplayVelocity[e.track][e.a]=e.b;if(e.channel==9){g_trackPercussionActive[e.track][e.a]=1;g_trackPercussionVelocity[e.track][e.a]=e.b;}else{g_trackActive[e.track][e.a]=1;g_trackVelocity[e.track][e.a]=e.b;}}}
-        else if(e.type==0){g_active[e.channel][e.a]=0;g_velocity[e.channel][e.a]=0;if(g_sustain[e.channel])g_sustainHeld[e.channel][e.a]=1;if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackSustainHeld[e.track][e.a]=g_sustain[e.channel]?1:0;g_trackActive[e.track][e.a]=0;g_trackPercussionActive[e.track][e.a]=0;g_trackVelocity[e.track][e.a]=0;g_trackPercussionVelocity[e.track][e.a]=0;if(target>=g_trackNoteDisplayUntil[e.track][e.a])g_trackNoteChannel[e.track][e.a]=-1;}}
+        if(e.type==1){
+            bool harpTrack=e.track>=0&&(size_t)e.track<g_tracks.size()&&IsHarpeTrack(e.track);int pedal=0,value=0;
+            if(harpTrack&&HarpePedalCommand(e.a,pedal,value)){g_harpePedals[e.track][pedal]=value;continue;}
+            int outNote=harpTrack?HarpeTransposeNote(e.track,e.a):e.a;if(harpTrack)g_harpeNoteMap[e.track][e.channel][e.a].push_back(outNote);
+            g_active[e.channel][outNote]=1;g_sustainHeld[e.channel][outNote]=0;g_velocity[e.channel][outNote]=e.b;g_noteDisplayUntil[e.channel][outNote]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_noteDisplayVelocity[e.channel][outNote]=e.b;
+            if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackNoteChannel[e.track][outNote]=e.channel;g_trackSustainHeld[e.track][outNote]=0;g_trackNoteDisplayUntil[e.track][outNote]=e.usec+(unsigned long long)g_minimumNoteDisplayTimeMs*1000ULL;g_trackNoteDisplayVelocity[e.track][outNote]=e.b;if(e.channel==9){g_trackPercussionActive[e.track][outNote]=1;g_trackPercussionVelocity[e.track][outNote]=e.b;}else{g_trackActive[e.track][outNote]=1;g_trackVelocity[e.track][outNote]=e.b;}}
+        }else if(e.type==0){
+            int outNote=e.a;bool harpTrack=e.track>=0&&(size_t)e.track<g_tracks.size()&&IsHarpeTrack(e.track);if(harpTrack&&!g_harpeNoteMap[e.track][e.channel][e.a].empty()){outNote=g_harpeNoteMap[e.track][e.channel][e.a].back();g_harpeNoteMap[e.track][e.channel][e.a].pop_back();}
+            g_active[e.channel][outNote]=0;g_velocity[e.channel][outNote]=0;if(g_sustain[e.channel])g_sustainHeld[e.channel][outNote]=1;
+            if(e.track>=0&&(size_t)e.track<g_trackActive.size()){g_trackSustainHeld[e.track][outNote]=g_sustain[e.channel]?1:0;g_trackActive[e.track][outNote]=0;g_trackPercussionActive[e.track][outNote]=0;g_trackVelocity[e.track][outNote]=0;g_trackPercussionVelocity[e.track][outNote]=0;if(target>=g_trackNoteDisplayUntil[e.track][outNote])g_trackNoteChannel[e.track][outNote]=-1;}
+        }
         else if (e.type == 2) g_program[e.channel] = e.a;
         else if (e.type == 5) { SendMidiShort((unsigned char)(0xB0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); if(e.a==64){bool on=e.b>=65;if(!on){g_sustain[e.channel]=0;for(int n=0;n<MIDI_NOTES;++n)g_sustainHeld[e.channel][n]=0;for(size_t tr=0;tr<g_trackSustainHeld.size();++tr)for(int n=0;n<MIDI_NOTES;++n)if(g_trackNoteChannel[tr][n]==e.channel){g_trackSustainHeld[tr][n]=0;if(target>=g_trackNoteDisplayUntil[tr][n])g_trackNoteChannel[tr][n]=-1;}}else g_sustain[e.channel]=1;} if(e.track>=0&&(size_t)e.track<g_trackExpression.size()&&e.a==11){g_trackExpression[e.track]=e.b;g_trackExpressionSeen[e.track]=1;} if(e.track>=0&&(size_t)e.track<g_trackLeftDisplay.size()&&e.a==g_leftDisplayCC){g_trackLeftDisplay[e.track]=e.b;g_trackLeftDisplaySeen[e.track]=1;} if(e.track>=0&&(size_t)e.track<g_trackPan.size()&&e.a==10)g_trackPan[e.track]=e.b; if(e.a==85){g_channelCC85[e.channel]=e.b;g_channelCC85Seen[e.channel]=1;if(e.track>=0&&(size_t)e.track<g_trackCC85.size()){g_trackCC85[e.track]=e.b;g_trackCC85Seen[e.track]=1;}} }
         else if (e.type == 6) { SendMidiShort((unsigned char)(0xE0 | e.channel), (unsigned char)e.a, (unsigned char)e.b); int bend=((e.b&0x7f)<<7)|(e.a&0x7f); g_pitchBend[e.channel]=bend-8192; }
@@ -1505,7 +1556,12 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
        RECT nr={84,labelY-7,timelineX-7,labelY+9};SetBkMode(dc,TRANSPARENT);SetTextColor(dc,g_instrumentFontColorOverride?g_instrumentFontColor:label);HFONT nf=CreateFont(g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,_T("Segoe UI"));HFONT no=(HFONT)SelectObject(dc,nf);DrawText(dc,name,-1,&nr,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_END_ELLIPSIS|DT_NOPREFIX);SelectObject(dc,no);DeleteObject(nf);}
       if(g_trackMode&&g_loaded){RECT vr={24,labelY-2,48,labelY+2};FillRectColor(dc,vr,RGB(35,32,25));RECT pr={54,labelY-2,78,labelY+2};FillRectColor(dc,pr,RGB(35,32,25));}
       DrawLine(dc,timelineX,y+2,timelineR,line);
-      for(int n=g_firstVisibleNote;n<=g_lastVisibleNote;++n)if(n%12==0){int mx=NotePixelX(n,width),half=ActiveLineThickness()/2;RECT mr={mx,y+2-half,mx+ActiveNotePixelW(),y+2-half+ActiveLineThickness()};FillRectColor(dc,mr,n==60?g_linesC3Color:g_linesCColor);}
+      if(g_trackMode&&g_loaded&&IsHarpeTrack(row)){
+          struct HarpeMarker{int pitch;COLORREF color;int priority;};std::vector<HarpeMarker> markers;
+          static const int pitchClass[7]={2,0,11,4,5,7,9};
+          for(int octave=0;octave<11;++octave)for(int p=0;p<7;++p){int pitch=octave*12+pitchClass[p]+g_harpePedals[row][p];if(pitch<g_firstVisibleNote||pitch>g_lastVisibleNote)continue;COLORREF c=p==1?RGB(235,45,45):(p==4?RGB(55,125,245):RGB(205,190,155));int priority=(p==1||p==4)?2:1;bool collision=false;for(size_t m=0;m<markers.size();++m)if(markers[m].pitch==pitch){collision=true;if(priority>markers[m].priority)markers[m]={pitch,c,priority};break;}if(!collision)markers.push_back({pitch,c,priority});}
+          for(size_t m=0;m<markers.size();++m){int mx=NotePixelX(markers[m].pitch,width),half=ActiveLineThickness()/2;RECT mr={mx,y+2-half,mx+ActiveNotePixelW(),y+2-half+ActiveLineThickness()};FillRectColor(dc,mr,markers[m].color);}
+      }else{for(int n=g_firstVisibleNote;n<=g_lastVisibleNote;++n)if(n%12==0){int mx=NotePixelX(n,width),half=ActiveLineThickness()/2;RECT mr={mx,y+2-half,mx+ActiveNotePixelW(),y+2-half+ActiveLineThickness()};FillRectColor(dc,mr,n==60?g_linesC3Color:g_linesCColor);}}
     }
     if(g_trackMode&&g_loaded&&rows>0){int firstY=DisplayRowY(0),lastY=DisplayRowY(rows-1);HPEN panPen=CreatePen(PS_SOLID,1,g_verticalPanCenterLine);HPEN oldPan=(HPEN)SelectObject(dc,panPen);MoveToEx(dc,66,firstY-7,NULL);LineTo(dc,66,lastY+8);SelectObject(dc,oldPan);DeleteObject(panPen);}
     int headerY=rowTop+rows*rowH+4;if(!g_trackMode){Txt(dc,channelX,headerY,_T("CH"),g_instrumentFontColorOverride?g_instrumentFontColor:label,9,FW_SEMIBOLD);Txt(dc,presetX,headerY,_T("PROGRAM"),g_instrumentFontColorOverride?g_instrumentFontColor:label,9,FW_SEMIBOLD);}int infoY=headerY+12;

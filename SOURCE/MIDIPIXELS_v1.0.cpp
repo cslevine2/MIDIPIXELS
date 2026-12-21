@@ -32,7 +32,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.132");
+static const TCHAR VERSION[] = _T("v1.133");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -118,6 +118,9 @@ static int g_lineThickness = 2;
 static int g_sharpPixelShift = 1;
 static int g_notePixelW = 4, g_notePixelH = 6;
 static COLORREF g_ondeMartenotColor = RGB(255,255,255);
+static COLORREF g_lineHarpeCColor=RGB(235,45,45);
+static COLORREF g_lineHarpeFColor=RGB(55,125,245);
+static COLORREF g_lineHarpeDEGABColor=RGB(205,190,155);
 static int g_ondePixelDiameter = 8;
 static int g_ondePixelShift = 0;
 static int g_fullScreenOndePixelDiameter = 8;
@@ -398,6 +401,9 @@ static void LoadColorPalette() {
  TCHAR curve[32]={}; GetIniValueAnySection(_T("VelocityCurve"),curve,32,_T("1.00"));
  double v=_tcstod(curve,NULL); if(v<0.10||v>4.00)v=1.00; g_velocityCurve=v;
  g_ondeMartenotColor=ReadIniRgbAnySection(_T("OndeMartenotColor"),RGB(255,255,255));
+ g_lineHarpeCColor=ReadIniRgbAnySection(_T("LineHarpeCcolor"),RGB(235,45,45));
+ g_lineHarpeFColor=ReadIniRgbAnySection(_T("LineHarpeFcolor"),RGB(55,125,245));
+ g_lineHarpeDEGABColor=ReadIniRgbAnySection(_T("LineHarpeDEGABcolor"),RGB(205,190,155));
  g_ondePixelDiameter=GetIniIntAnySection(_T("OndePixelDiameter"),8);
  if(g_ondePixelDiameter<2)g_ondePixelDiameter=2;
  if(g_ondePixelDiameter>64)g_ondePixelDiameter=64;
@@ -1560,7 +1566,7 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
       if(g_trackMode&&g_loaded&&IsHarpeTrack(row)){
           struct HarpeMarker{int pitch;COLORREF color;int priority;};std::vector<HarpeMarker> markers;
           static const int pitchClass[7]={2,0,11,4,5,7,9};
-          for(int octave=0;octave<11;++octave)for(int p=0;p<7;++p){int pitch=octave*12+pitchClass[p]+g_harpePedals[row][p];if(pitch<g_firstVisibleNote||pitch>g_lastVisibleNote)continue;COLORREF c=p==1?RGB(235,45,45):(p==4?RGB(55,125,245):RGB(205,190,155));int priority=(p==1||p==4)?2:1;bool collision=false;for(size_t m=0;m<markers.size();++m)if(markers[m].pitch==pitch){collision=true;if(priority>markers[m].priority)markers[m]={pitch,c,priority};break;}if(!collision)markers.push_back({pitch,c,priority});}
+          for(int octave=0;octave<11;++octave)for(int p=0;p<7;++p){int pitch=octave*12+pitchClass[p]+g_harpePedals[row][p];if(pitch<g_firstVisibleNote||pitch>g_lastVisibleNote)continue;COLORREF c=p==1?g_lineHarpeCColor:(p==4?g_lineHarpeFColor:g_lineHarpeDEGABColor);int priority=(p==1||p==4)?2:1;bool collision=false;for(size_t m=0;m<markers.size();++m)if(markers[m].pitch==pitch){collision=true;if(priority>markers[m].priority)markers[m]={pitch,c,priority};break;}if(!collision)markers.push_back({pitch,c,priority});}
           for(size_t m=0;m<markers.size();++m){int mx=NotePixelX(markers[m].pitch,width),half=ActiveLineThickness()/2;RECT mr={mx,y+2-half,mx+ActiveNotePixelW(),y+2-half+ActiveLineThickness()};FillRectColor(dc,mr,markers[m].color);}
       }else{for(int n=g_firstVisibleNote;n<=g_lastVisibleNote;++n)if(n%12==0){int mx=NotePixelX(n,width),half=ActiveLineThickness()/2;RECT mr={mx,y+2-half,mx+ActiveNotePixelW(),y+2-half+ActiveLineThickness()};FillRectColor(dc,mr,n==60?g_linesC3Color:g_linesCColor);}}
     }
@@ -1693,7 +1699,7 @@ static void DrawHarpePedalMini(HDC dc,int track,int centerY) {
     static const int x[7]={27,35,43,56,64,72,80};
     for(int p=0;p<7;++p){
         int cx=x[p];
-        COLORREF color=p==1?RGB(235,45,45):(p==4?RGB(55,125,245):RGB(205,190,155));
+        COLORREF color=p==1?g_lineHarpeCColor:(p==4?g_lineHarpeFColor:g_lineHarpeDEGABColor);
         // Horizontal reference rail, with a short vertical guide.
         FillRectColor(dc,RECT{cx-3,centerY,cx+4,centerY+1},RGB(105,105,105));
         FillRectColor(dc,RECT{cx,centerY-5,cx+1,centerY+6},RGB(105,105,105));
@@ -1879,6 +1885,9 @@ static void LoadSettingsPageItems(int page) {
         const TCHAR* labels[]={_T("C"),_T("C sharp"),_T("D"),_T("D sharp"),_T("E"),_T("F"),_T("F sharp"),_T("G"),_T("G sharp"),_T("A"),_T("A sharp"),_T("B")};
         for(int i=0;i<12;++i)AddSettingItem(_T("Notes"),keys[i],labels[i],true);
         AddSettingItem(_T("Notes"),_T("PercussionColor"),_T("Percussion"),true);
+        AddSettingItem(_T("Notes"),_T("LineHarpeCcolor"),_T("Harp C string markers"),true);
+        AddSettingItem(_T("Notes"),_T("LineHarpeFcolor"),_T("Harp F string markers"),true);
+        AddSettingItem(_T("Notes"),_T("LineHarpeDEGABcolor"),_T("Harp D E G A B string markers"),true);
         AddSettingItem(_T("Notes"),_T("MidiLinearControlsColor"),_T("MIDI controls"),true);
         AddSettingItem(_T("Notes"),_T("NotePixelWH"),_T("Note pixel size (W,H)"));
         AddSettingItem(_T("Notes"),_T("PercuPixelWH"),_T("Percussion pixel size (W,H)"));

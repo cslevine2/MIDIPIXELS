@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.123");
+static const TCHAR VERSION[] = _T("v1.132");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1125,7 +1125,7 @@ static void AdvancePlayback(HWND hwnd) {
             if(g_pitchBendDisplay||g_trackMode){RECT br={220,30,client.right-20,34+DisplayRowCount()*DisplayRowStep()+20};InvalidateRect(hwnd,&br,FALSE);}
         } else {
             bool harpTrack=e.track>=0&&(size_t)e.track<g_tracks.size()&&IsHarpeTrack(e.track);
-            if(harpTrack){int pedal=0,value=0;if(HarpePedalCommand(e.a,pedal,value)){if(e.type==1){if(g_harpePedals[e.track][pedal]!=value){g_harpePedals[e.track][pedal]=value;if(!g_miniMode&&g_trackMode){DestroyBackBuffer();int rowY=DisplayRowY(e.track);int half=ActiveLineThickness()/2+3;RECT hr={0,rowY-half,client.right,rowY+half+1};InvalidateRect(hwnd,&hr,FALSE);RECT pedalMini={16,7,90,23};InvalidateRect(hwnd,&pedalMini,FALSE);}}}continue;}}
+            if(harpTrack){int pedal=0,value=0;if(HarpePedalCommand(e.a,pedal,value)){if(e.type==1){if(g_harpePedals[e.track][pedal]!=value){g_harpePedals[e.track][pedal]=value;if(!g_miniMode&&g_trackMode){DestroyBackBuffer();int rowY=DisplayRowY(e.track);int half=ActiveLineThickness()/2+3;RECT hr={0,rowY-half,client.right,rowY+half+1};InvalidateRect(hwnd,&hr,FALSE);RECT pedalMini={20,rowY-7,86,rowY+8};InvalidateRect(hwnd,&pedalMini,FALSE);}}}continue;}}
             int outputNote=e.a;
             if(harpTrack&&e.type==1){outputNote=HarpeTransposeNote(e.track,e.a);if(outputNote<0)outputNote=0;if(outputNote>127)outputNote=127;}
             else if(harpTrack&&e.type==0&&!g_harpeNoteMap[e.track][e.channel][e.a].empty()){outputNote=g_harpeNoteMap[e.track][e.channel][e.a].back();g_harpeNoteMap[e.track][e.channel][e.a].pop_back();}
@@ -1554,7 +1554,7 @@ static void DrawStaticBackground(HDC dc, int width, int height) {
        lstrcpynA(name,tn.c_str(),256);
 #endif
        RECT nr={84,labelY-7,timelineX-7,labelY+9};SetBkMode(dc,TRANSPARENT);SetTextColor(dc,g_instrumentFontColorOverride?g_instrumentFontColor:label);HFONT nf=CreateFont(g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize,0,0,0,FW_NORMAL,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH|FF_DONTCARE,_T("Segoe UI"));HFONT no=(HFONT)SelectObject(dc,nf);DrawText(dc,name,-1,&nr,DT_SINGLELINE|DT_VCENTER|DT_RIGHT|DT_END_ELLIPSIS|DT_NOPREFIX);SelectObject(dc,no);DeleteObject(nf);}
-      if(g_trackMode&&g_loaded){RECT vr={24,labelY-2,48,labelY+2};FillRectColor(dc,vr,RGB(35,32,25));RECT pr={54,labelY-2,78,labelY+2};FillRectColor(dc,pr,RGB(35,32,25));}
+      if(g_trackMode&&g_loaded&&!IsHarpeTrack(row)){RECT vr={24,labelY-2,48,labelY+2};FillRectColor(dc,vr,RGB(35,32,25));RECT pr={54,labelY-2,78,labelY+2};FillRectColor(dc,pr,RGB(35,32,25));}
       DrawLine(dc,timelineX,y+2,timelineR,line);
       if(g_trackMode&&g_loaded&&IsHarpeTrack(row)){
           struct HarpeMarker{int pitch;COLORREF color;int priority;};std::vector<HarpeMarker> markers;
@@ -1686,23 +1686,21 @@ static void DrawNotePitchBend(HDC dc,const RECT& noteRect,int bend,int semitones
     MoveToEx(dc,x1,y,NULL);LineTo(dc,x2,y);
     SelectObject(dc,old);DeleteObject(pen);
 }
-static void DrawHarpePedalMini(HDC dc) {
-    if(!g_loaded||!g_trackMode||g_miniMode)return;
-    int harpTrack=-1;
-    for(size_t t=0;t<g_tracks.size()&&t<g_harpePedals.size();++t)if(IsHarpeTrack((int)t)){harpTrack=(int)t;break;}
-    if(harpTrack<0)return;
-    // Compact pixel-style pedal console: D C B | E F G A.
-    static const int x[7]={22,31,40,55,64,73,82};
+static void DrawHarpePedalMini(HDC dc,int track,int centerY) {
+    if(track<0||(size_t)track>=g_harpePedals.size())return;
+    // Seven pixel pedals in physical harp order: D C B | E F G A.
+    static const int x[7]={27,35,43,56,64,72,80};
     for(int p=0;p<7;++p){
-        int cx=x[p],cy=13;
+        int cx=x[p];
         COLORREF color=p==1?RGB(235,45,45):(p==4?RGB(55,125,245):RGB(205,190,155));
-        FillRectColor(dc,RECT{cx-3,cy-5,cx+4,cy-4},RGB(105,105,105));
-        FillRectColor(dc,RECT{cx-3,cy+5,cx+4,cy+6},RGB(105,105,105));
-        FillRectColor(dc,RECT{cx,cy-5,cx+1,cy+6},RGB(105,105,105));
-        int markerY=cy-g_harpePedals[harpTrack][p]*4-1;
+        // Horizontal reference rail, with a short vertical guide.
+        FillRectColor(dc,RECT{cx-3,centerY,cx+4,centerY+1},RGB(105,105,105));
+        FillRectColor(dc,RECT{cx,centerY-5,cx+1,centerY+6},RGB(105,105,105));
+        // Flat = upper row, natural = middle, sharp = lower row.
+        int markerY=centerY-g_harpePedals[track][p]*5-1;
         FillRectColor(dc,RECT{cx-2,markerY,cx+3,markerY+2},color);
     }
-    FillRectColor(dc,RECT{47,8,48,21},RGB(100,100,100));
+    FillRectColor(dc,RECT{49,centerY-6,50,centerY+7},RGB(100,100,100));
 }
 static void Paint(HWND hwnd) {
     PAINTSTRUCT ps; HDC dc = BeginPaint(hwnd, &ps);
@@ -1754,7 +1752,6 @@ static void Paint(HWND hwnd) {
     else FillRectColor(dc, ps.rcPaint, g_uiBackground);
     // Metadata is dynamic (not part of the cached static background).
     DrawMetadataBlock(dc,cr.right,cr.bottom);
-    DrawHarpePedalMini(dc);
 
     const int timelineX = 225, timelineR = cr.right - 28, rowTop = 34, rowH = DisplayRowStep();
     int headerY = rowTop + DisplayRowCount() * rowH + 4;
@@ -1801,7 +1798,7 @@ TCHAR measureValue[64]={};
       if(p[0])Txt(dc,72,y-5,p,g_instrumentFontColorOverride?g_instrumentFontColor:RGB(160,170,195),10);
       if(ch!=9&&g_loaded&&g_channelUsed[ch]&&g_programNames[g_program[ch]][0]){RECT nr={106,y-7,timelineX-7,y+9};TxtClipped(dc,nr,g_programNames[g_program[ch]],g_instrumentFontColorOverride?g_instrumentFontColor:RGB(205,210,225),g_fullscreen?g_fullScreenInstrumentFontSize:g_instrumentFontSize);}
       if(!g_loaded)continue;for(int n=0;n<MIDI_NOTES;++n)if(g_active[ch][n]||g_sustainHeld[ch][n]||g_noteDisplayUntil[ch][n]>g_elapsedUsec){int vel=g_active[ch][n]?g_velocity[ch][n]:g_noteDisplayVelocity[ch][n];RECT nr=NoteRect(ch,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;COLORREF nc=ch==9?ColorForPercussion(vel):ColorForNote(n,vel);if(g_sustainHeld[ch][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,-1,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}}
-    else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowLabelY(tr);bool onde=IsOndeMartenotTrack(tr);int leftValue=g_trackLeftDisplay[tr];RECT vr={24,y-2,24+(24*leftValue)/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=onde?ColorForOndeExpression(g_trackExpression[tr]):ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);int ch=g_trackNoteChannel[tr][n];if(onde){RECT moved=nr;if(ch>=0&&ch<MIDI_CHANNELS)DrawOndePitchbend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,true),g_fullscreen?g_fullScreenOndePitchbendLineH:g_ondePitchbendLineH,g_pitchbendColor,moved);FillEllipseColor(dc,moved,nc);}else{FillRectColor(dc,nr,nc);if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}}}
+    else if(g_loaded){for(int tr=0;tr<rows;++tr){int y=DisplayRowLabelY(tr);bool onde=IsOndeMartenotTrack(tr);if(IsHarpeTrack(tr)){DrawHarpePedalMini(dc,tr,y);}else{int leftValue=g_trackLeftDisplay[tr];RECT vr={24,y-2,24+(24*leftValue)/127,y+2};if(vr.right>vr.left&&vr.right>ps.rcPaint.left&&vr.left<ps.rcPaint.right&&vr.bottom>ps.rcPaint.top&&vr.top<ps.rcPaint.bottom)FillRectColor(dc,vr,g_midiLinearControlsColor);int px=54+(24*g_trackPan[tr])/127;RECT pan={px-1,y-5,px+2,y+6};if(pan.right>ps.rcPaint.left&&pan.left<ps.rcPaint.right&&pan.bottom>ps.rcPaint.top&&pan.top<ps.rcPaint.bottom)FillRectColor(dc,pan,g_midiLinearControlsColor);}for(int n=0;n<MIDI_NOTES;++n){RECT nr=NoteRect(tr,n,cr.right);if(nr.right<ps.rcPaint.left||nr.left>ps.rcPaint.right||nr.bottom<ps.rcPaint.top||nr.top>ps.rcPaint.bottom)continue;if(g_trackActive[tr][n]||(!g_trackPercussionActive[tr][n]&&g_trackNoteChannel[tr][n]>=0&&g_trackNoteChannel[tr][n]!=9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackActive[tr][n]?g_trackVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=onde?ColorForOndeExpression(g_trackExpression[tr]):ColorForNote(n,vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);int ch=g_trackNoteChannel[tr][n];if(onde){RECT moved=nr;if(ch>=0&&ch<MIDI_CHANNELS)DrawOndePitchbend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,true),g_fullscreen?g_fullScreenOndePitchbendLineH:g_ondePitchbendLineH,g_pitchbendColor,moved);FillEllipseColor(dc,moved,nc);}else{FillRectColor(dc,nr,nc);if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}if(g_trackPercussionActive[tr][n]||(g_trackNoteChannel[tr][n]==9&&(g_trackSustainHeld[tr][n]||g_trackNoteDisplayUntil[tr][n]>g_elapsedUsec))){int vel=g_trackPercussionActive[tr][n]?g_trackPercussionVelocity[tr][n]:g_trackNoteDisplayVelocity[tr][n];COLORREF nc=ColorForPercussion(vel);if(g_trackSustainHeld[tr][n])nc=DimSustainColor(nc);FillRectColor(dc,nr,nc);int ch=g_trackNoteChannel[tr][n];if(ch>=0&&ch<MIDI_CHANNELS)DrawNotePitchBend(dc,nr,g_pitchBend[ch],EffectivePitchbendMPE(ch,tr,false),g_fullscreen?g_fullScreenPitchbendLineH:g_pitchbendLineH,g_pitchbendColor);}}}}
     int barY = cr.bottom - g_footerHeight;
     RECT progressFill = { 0, barY + 2, ProgressWidth(cr.right), barY + g_progressHeight - 2 };
     RECT visibleFill;

@@ -31,7 +31,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.112");
+static const TCHAR VERSION[] = _T("v1.12");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -79,6 +79,7 @@ static std::vector<unsigned char> g_trackCC85Seen;
 static COLORREF g_verticalPanCenterLine=RGB(110,100,75);
 static COLORREF g_midiLinearControlsColor=RGB(205,150,55);
 static bool g_trackMode=false;
+static std::vector<std::string> g_ondeTrackKeywords;
 static COLORREF g_percussionColor=RGB(230,110,190);
 static int g_velocity[MIDI_CHANNELS][MIDI_NOTES] = {};
 static int g_pitchBend[MIDI_CHANNELS] = {}; // MIDI Pitch Bend: -8192..+8191
@@ -290,6 +291,29 @@ static void LoadInstrumentDisplaySettings() {
  g_trackMode=(_tcsicmp(mode,_T("track"))==0);
  g_percussionColor=ReadIniRgbAnySection(_T("PercussionColor"),RGB(230,110,190));
  g_midiLinearControlsColor=ReadIniRgbAnySection(_T("MidiLinearControlsColor"),RGB(205,150,55));
+ TCHAR keywords[1024]={};
+ GetIniValueAnySection(_T("OndeTrackKeywords"),keywords,1024,_T("ONDE MARTENOT,ONDEA,ONDE,THEREMIN"));
+ char keywordText[2048]={};
+#ifdef UNICODE
+ WideCharToMultiByte(CP_ACP,0,keywords,-1,keywordText,(int)sizeof(keywordText),NULL,NULL);
+#else
+ lstrcpynA(keywordText,keywords,(int)sizeof(keywordText));
+#endif
+ g_ondeTrackKeywords.clear();
+ char* context=NULL;
+ for(char* token=strtok_s(keywordText,",",&context);token;token=strtok_s(NULL,",",&context)) {
+     std::string key=token;
+     size_t first=key.find_first_not_of(" \t\r\n");
+     if(first==std::string::npos)continue;
+     size_t last=key.find_last_not_of(" \t\r\n");
+     key=key.substr(first,last-first+1);
+     for(size_t i=0;i<key.size();++i) {
+         unsigned char ch=(unsigned char)key[i];
+         if(ch>='a'&&ch<='z')key[i]=(char)(ch-'a'+'A');
+         else if(ch==0xE9||ch==0xC9)key[i]='E';
+     }
+     if(!key.empty())g_ondeTrackKeywords.push_back(key);
+ }
 }
 static void SaveInstrumentDisplaySettings() {
  WritePrivateProfileString(_T("Interface"),_T("instrumentsMidiMode"),g_trackMode?_T("track"):_T("canal"),g_iniPath);
@@ -944,9 +968,15 @@ static int ActiveNotePixelW(){return g_fullscreen?g_fullScreenNotePixelW:g_noteP
 static int ActiveNotePixelH(){return g_fullscreen?g_fullScreenNotePixelH:g_notePixelH;}
 static bool IsOndeMartenotTrack(int row){
  if(row<0||(size_t)row>=g_tracks.size())return false;
- std::string name=g_tracks[row].name,normalized;
- for(size_t i=0;i<name.size();++i){unsigned char ch=(unsigned char)name[i];if(ch>='a'&&ch<='z')ch=(unsigned char)(ch-'a'+'A');if(ch==0xE9||ch==0xC9)ch='E';normalized.push_back((char)ch);}
- return normalized=="ONDE MARTENOT"||normalized=="ONDE"||normalized=="ONDEA";
+ std::string normalized=g_tracks[row].name;
+ for(size_t i=0;i<normalized.size();++i){
+     unsigned char ch=(unsigned char)normalized[i];
+     if(ch>='a'&&ch<='z')normalized[i]=(char)(ch-'a'+'A');
+     else if(ch==0xE9||ch==0xC9)normalized[i]='E';
+ }
+ for(size_t k=0;k<g_ondeTrackKeywords.size();++k)
+     if(!g_ondeTrackKeywords[k].empty()&&normalized.find(g_ondeTrackKeywords[k])!=std::string::npos)return true;
+ return false;
 }
 static int DisplayRowY(int row){int count=DisplayRowCount();int originY=g_fullscreen?g_fullScreenDisplayRowY:g_displayRowY;return originY+((g_trackMode&&g_loaded)?row:(count-1-row))*DisplayRowStep();}
 static int DisplayLineTop(int row){return DisplayRowY(row)+2-(ActiveLineThickness()/2);}

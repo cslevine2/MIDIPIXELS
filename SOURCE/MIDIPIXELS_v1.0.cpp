@@ -1,3 +1,4 @@
+// v1.132: rebuild with synchronized workflow output names.
 // ============================================================
 // MIDIPIXELS
 // Créé en vibe-coding par Claude-Samuel Lévine fin novembre 2026

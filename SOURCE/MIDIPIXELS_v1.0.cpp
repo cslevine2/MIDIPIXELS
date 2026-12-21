@@ -1885,9 +1885,6 @@ static void LoadSettingsPageItems(int page) {
         const TCHAR* labels[]={_T("C"),_T("C sharp"),_T("D"),_T("D sharp"),_T("E"),_T("F"),_T("F sharp"),_T("G"),_T("G sharp"),_T("A"),_T("A sharp"),_T("B")};
         for(int i=0;i<12;++i)AddSettingItem(_T("Notes"),keys[i],labels[i],true);
         AddSettingItem(_T("Notes"),_T("PercussionColor"),_T("Percussion"),true);
-        AddSettingItem(_T("Notes"),_T("LineHarpeCcolor"),_T("Harp C string markers"),true);
-        AddSettingItem(_T("Notes"),_T("LineHarpeFcolor"),_T("Harp F string markers"),true);
-        AddSettingItem(_T("Notes"),_T("LineHarpeDEGABcolor"),_T("Harp D E G A B string markers"),true);
         AddSettingItem(_T("Notes"),_T("MidiLinearControlsColor"),_T("MIDI controls"),true);
         AddSettingItem(_T("Notes"),_T("NotePixelWH"),_T("Note pixel size (W,H)"));
         AddSettingItem(_T("Notes"),_T("PercuPixelWH"),_T("Percussion pixel size (W,H)"));
@@ -1900,6 +1897,9 @@ static void LoadSettingsPageItems(int page) {
         AddSettingItem(_T("Display"),_T("FirstNote"),_T("First visible MIDI note"));
         AddSettingItem(_T("Display"),_T("LastNote"),_T("Last visible MIDI note"));
         AddSettingItem(_T("Display"),_T("LineThickness"),_T("Guide line thickness"));
+        AddSettingItem(_T("Display"),_T("LineHarpeCcolor"),_T("Harp C string markers"),true);
+        AddSettingItem(_T("Display"),_T("LineHarpeFcolor"),_T("Harp F string markers"),true);
+        AddSettingItem(_T("Display"),_T("LineHarpeDEGABcolor"),_T("Harp D E G A B string markers"),true);
         AddSettingItem(_T("Display"),_T("DisplayRowY"),_T("First row vertical position (pixels)"));
         AddSettingItem(_T("Display"),_T("Lines"),_T("Guide lines"),true);
         AddSettingItem(_T("Display"),_T("LinesMiddleC3color"),_T("Middle C3 marker"),true);

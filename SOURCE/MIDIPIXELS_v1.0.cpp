@@ -32,7 +32,7 @@
 #include <algorithm>
 #include <cmath>
 
-static const TCHAR VERSION[] = _T("v1.133");
+static const TCHAR VERSION[] = _T("v1.134");
 static TCHAR g_iniPath[MAX_PATH] = {};
 static TCHAR g_fileName[MAX_PATH] = {};
 static const int WIN_W = 760, WIN_H = 500;
@@ -1704,7 +1704,7 @@ static void DrawHarpePedalMini(HDC dc,int track,int centerY) {
         FillRectColor(dc,RECT{cx-3,centerY,cx+4,centerY+1},RGB(105,105,105));
         FillRectColor(dc,RECT{cx,centerY-5,cx+1,centerY+6},RGB(105,105,105));
         // Flat = upper row, natural = middle, sharp = lower row.
-        int markerY=centerY-g_harpePedals[track][p]*5-1;
+        int markerY=centerY+g_harpePedals[track][p]*5-1;
         FillRectColor(dc,RECT{cx-2,markerY,cx+3,markerY+2},color);
     }
     FillRectColor(dc,RECT{49,centerY-6,50,centerY+7},RGB(100,100,100));

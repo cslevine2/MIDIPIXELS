@@ -1,3 +1,5 @@
+![Midipixels](assets/banner.png)
+
 # MIDI PIXELS
 ### A MIDI player that makes music visible.
 
